@@ -38,5 +38,5 @@ class TccConsultaAdapter(
 
     @Transactional(readOnly = true)
     override fun rotulo(usuarioId: UUID): String? =
-        usuarioRepository.findById(usuarioId).map { it.emailInstitucional.value }.orElse(null)
+        usuarioRepository.findById(usuarioId).map { it.nome }.orElse(null)
 }

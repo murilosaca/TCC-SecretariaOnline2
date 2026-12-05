@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen, waitFor } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { academicoApi } from '../../api/academico'
 import { ApiError } from '../../api/client'
 import { tccsApi } from '../../api/tccs'
 import { TccsSecretaria } from './TccsSecretaria'
@@ -11,22 +11,7 @@ vi.mock('../../api/tccs', () => ({
     listarDoEscopo: vi.fn(),
     criar: vi.fn(),
     atualizar: vi.fn(),
-  },
-}))
-
-vi.mock('../../api/academico', () => ({
-  academicoApi: {
-    listarAlunos: vi.fn(),
-  },
-}))
-
-vi.mock('../../api/admin', () => ({
-  iamApi: {
-    buscarUsuarios: vi.fn().mockResolvedValue({
-      content: [],
-      page: { number: 0, size: 20, totalElements: 0, totalPages: 0 },
-      _links: {},
-    }),
+    obter: vi.fn(),
   },
 }))
 
@@ -40,7 +25,9 @@ function renderPage() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return render(
     <QueryClientProvider client={client}>
-      <TccsSecretaria />
+      <MemoryRouter>
+        <TccsSecretaria />
+      </MemoryRouter>
     </QueryClientProvider>,
   )
 }
@@ -48,25 +35,9 @@ function renderPage() {
 describe('TccsSecretaria', () => {
   beforeEach(() => {
     vi.mocked(tccsApi.listarDoEscopo).mockReset()
-    vi.mocked(academicoApi.listarAlunos).mockReset()
-    vi.mocked(academicoApi.listarAlunos).mockResolvedValue({
-      content: [
-        {
-          id: 'aluno-1',
-          nome: 'Novo Dev',
-          grr: 'GRR20240002',
-          emailInstitucional: 'novo.dev@ufpr.br',
-          idCurso: 'curso-1',
-          situacao: 'MATRICULADO',
-          ativo: true,
-        },
-      ],
-      page: { number: 0, size: 100, totalElements: 1, totalPages: 1 },
-      _links: {},
-    })
   })
 
-  it('sem o rel novo não oferece formulário nem pede UUID', async () => {
+  it('sem o rel novo não oferece criar e não embute formulário', async () => {
     vi.mocked(tccsApi.listarDoEscopo).mockResolvedValue({
       ...paginaVazia,
       content: [
@@ -80,9 +51,9 @@ describe('TccsSecretaria', () => {
           estado: 'APROVADO',
           dataDefesa: '2026-11-12',
           dataEntrega: '2026-10-03',
-          orientadorRotulo: 'prof@ufpr.br',
+          orientadorRotulo: 'Prof. Silva',
           membros: [
-            { id: 'm1', idUsuario: 'prof-1', rotulo: 'prof@ufpr.br', papel: 'ORIENTADOR' },
+            { id: 'm1', idUsuario: 'prof-1', rotulo: 'Prof. Silva', papel: 'ORIENTADOR' },
           ],
           avaliacoes: [],
           _links: { self: '/tccs/t1' },
@@ -93,14 +64,14 @@ describe('TccsSecretaria', () => {
     await waitFor(() => {
       expect(screen.getByText('TCC Concluído')).toBeTruthy()
     })
+    expect(screen.queryByRole('link', { name: 'Novo TCC' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Salvar' })).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Editar' })).toBeNull()
+    expect(screen.queryByRole('link', { name: 'Editar' })).toBeNull()
     expect(screen.queryByRole('combobox', { name: 'Aluno' })).toBeNull()
-    expect(screen.queryByPlaceholderText(/uuid/i)).toBeNull()
-    expect(screen.getByText('prof@ufpr.br')).toBeTruthy()
+    expect(screen.getByText('Prof. Silva')).toBeTruthy()
   })
 
-  it('com novo lista alunos no select e edita só quem tem o rel', async () => {
+  it('com novo e editar aponta para páginas dedicadas', async () => {
     vi.mocked(tccsApi.listarDoEscopo).mockResolvedValue({
       ...paginaVazia,
       _links: { novo: '/tccs' },
@@ -115,9 +86,9 @@ describe('TccsSecretaria', () => {
           estado: 'EM_ELABORACAO',
           dataDefesa: '2026-11-12',
           dataEntrega: '2026-10-03',
-          orientadorRotulo: 'prof@ufpr.br',
+          orientadorRotulo: 'Prof. Silva',
           membros: [
-            { id: 'm1', idUsuario: 'prof-1', rotulo: 'prof@ufpr.br', papel: 'ORIENTADOR' },
+            { id: 'm1', idUsuario: 'prof-1', rotulo: 'Prof. Silva', papel: 'ORIENTADOR' },
           ],
           avaliacoes: [],
           _links: { self: '/tccs/t1', editar: '/tccs/t1' },
@@ -125,12 +96,14 @@ describe('TccsSecretaria', () => {
       ],
     })
     renderPage()
-    await waitFor(() => {
-      expect(screen.getByRole('option', { name: 'GRR20240002 — Novo Dev' })).toBeTruthy()
-    })
-    expect(screen.getByRole('button', { name: 'Editar' })).toBeTruthy()
-    expect(screen.getByLabelText('Buscar orientador')).toBeTruthy()
-    expect(screen.queryByPlaceholderText(/uuid/i)).toBeNull()
+    expect((await screen.findByRole('link', { name: 'Novo TCC' })).getAttribute('href')).toBe(
+      '/secretaria/tccs/nova',
+    )
+    expect((await screen.findByRole('link', { name: 'Editar' })).getAttribute('href')).toBe(
+      '/secretaria/tccs/t1',
+    )
+    expect(screen.queryByRole('button', { name: 'Salvar' })).toBeNull()
+    expect(screen.getByText('Prof. Silva')).toBeTruthy()
   })
 
   it('mostra vazio, erro e 403', async () => {
@@ -142,6 +115,7 @@ describe('TccsSecretaria', () => {
     await waitFor(() => {
       expect(screen.getByText('Nenhum TCC registrado nos cursos da secretaria.')).toBeTruthy()
     })
+    expect(screen.getByRole('link', { name: 'Novo TCC' })).toBeTruthy()
     unmount()
 
     vi.mocked(tccsApi.listarDoEscopo).mockRejectedValue(new Error('falha'))
@@ -157,6 +131,6 @@ describe('TccsSecretaria', () => {
     await waitFor(() => {
       expect(screen.getByText('Você não tem permissão para registrar TCCs.')).toBeTruthy()
     })
-    expect(screen.queryByRole('button', { name: 'Salvar' })).toBeNull()
+    expect(screen.queryByRole('link', { name: 'Novo TCC' })).toBeNull()
   })
 })

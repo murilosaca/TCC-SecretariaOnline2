@@ -109,35 +109,38 @@ export function PoolCoe() {
               Todos os estágios do período já têm orientador atribuído.
             </p>
           ) : (
-            <Tabela
-              itens={pool.data.content}
-              selecionados={selecionados}
-              atribuiveis={atribuiveis.length}
-              pending={atribuir.isPending}
-              onAlternar={alternar}
-              onAlternarTodos={alternarTodos}
-              onAtribuirAMim={(id) => atribuir.mutate({ ids: [id], assigneeId: pool.data.meuId })}
-              onAbrirQuadro={(ids) => setQuadro(ids)}
-            />
-          )}
-          {selecionados.length > 0 && colecao.can('assign-member') && (
-            <div className="bulk-bar" role="region" aria-label="Ações em lote">
-              <p>
-                {selecionados.length} {selecionados.length === 1 ? 'estágio selecionado' : 'estágios selecionados'}
-              </p>
-              <div className="bulk-bar-actions">
-                <button
-                  type="button"
-                  onClick={() => atribuir.mutate({ ids: selecionados, assigneeId: pool.data.meuId })}
-                  disabled={atribuir.isPending}
-                >
-                  Atribuir selecionados a mim
-                </button>
-                <button type="button" onClick={() => setQuadro(selecionados)} disabled={atribuir.isPending}>
-                  Atribuir selecionados a outro
-                </button>
-              </div>
-            </div>
+            <>
+              {selecionados.length > 0 && colecao.can('assign-member') && (
+                <div className="bulk-bar bulk-bar-top" role="region" aria-label="Ações em lote">
+                  <p>
+                    {selecionados.length}{' '}
+                    {selecionados.length === 1 ? 'estágio selecionado' : 'estágios selecionados'}
+                  </p>
+                  <div className="bulk-bar-actions">
+                    <button
+                      type="button"
+                      onClick={() => atribuir.mutate({ ids: selecionados, assigneeId: pool.data.meuId })}
+                      disabled={atribuir.isPending}
+                    >
+                      Atribuir selecionados a mim
+                    </button>
+                    <button type="button" onClick={() => setQuadro(selecionados)} disabled={atribuir.isPending}>
+                      Atribuir selecionados a outro
+                    </button>
+                  </div>
+                </div>
+              )}
+              <Tabela
+                itens={pool.data.content}
+                selecionados={selecionados}
+                atribuiveis={atribuiveis.length}
+                pending={atribuir.isPending}
+                onAlternar={alternar}
+                onAlternarTodos={alternarTodos}
+                onAtribuirAMim={(id) => atribuir.mutate({ ids: [id], assigneeId: pool.data.meuId })}
+                onAbrirQuadro={(ids) => setQuadro(ids)}
+              />
+            </>
           )}
           {quadro && (
             <AssignmentBoard

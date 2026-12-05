@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -17,6 +17,16 @@ vi.mock('../../api/solicitacoes', () => ({
           { codigo: 'DECLARACAO_SIMPLES', nome: 'Declaração simples', status: 'PUBLISHED' },
           { codigo: 'ESTAGIO_NOVO', nome: 'Estágio novo', status: 'PUBLISHED' },
         ],
+      }),
+  },
+}))
+
+vi.mock('../../api/academico', () => ({
+  academicoApi: {
+    listarCursos: () =>
+      Promise.resolve({
+        content: [{ id: 'curso-tads', nome: 'TADS', sigla: 'TADS', codigo: 'TADS' }],
+        page: { number: 0, size: 100, totalElements: 1, totalPages: 1 },
       }),
   },
 }))
@@ -89,9 +99,52 @@ describe('FilaCentral', () => {
     renderFila()
     expect(await screen.findByText('PROT-2026-0001')).toBeTruthy()
     expect(screen.getByText('Atrasado')).toBeTruthy()
+    expect(screen.getByRole('option', { name: /TADS/ })).toBeTruthy()
+    expect(screen.getByLabelText('Prazo')).toBeTruthy()
     fireEvent.click(screen.getByLabelText('Selecionar PROT-2026-0001'))
-    fireEvent.change(screen.getByLabelText('Selecionar deliberador'), { target: { value: 'p1' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Atribuir' }))
+    const barraLote = screen.getByRole('region', { name: 'Atribuição em massa' })
+    fireEvent.change(within(barraLote).getByLabelText('Selecionar deliberador'), {
+      target: { value: 'p1' },
+    })
+    fireEvent.click(within(barraLote).getByRole('button', { name: 'Atribuir' }))
+    await waitFor(() => {
+      expect(atribuirEmMassa).toHaveBeenCalledWith(['s1'], 'p1')
+    })
+  })
+
+  it('permite atribuir individualmente pela coluna de ações', async () => {
+    listarFilaCurso.mockResolvedValue({
+      content: [
+        {
+          id: 's1',
+          protocolo: 'PROT-2026-0001',
+          tipoCodigo: 'DECLARACAO_SIMPLES',
+          tipoNome: 'Declaração simples',
+          tipoVersao: 1,
+          estado: 'EM_ANALISE',
+          payload: {},
+          solicitanteNome: 'Ana',
+          deliberadorNome: null,
+          prazoEm: '2026-01-01T00:00:00Z',
+          prazoVencido: false,
+          sla: 'NO_PRAZO',
+          slaStatus: null,
+          createdAt: '2026-01-01T00:00:00Z',
+          updatedAt: '2026-01-01T00:00:00Z',
+          eventos: [],
+          _links: { bulk_assign: '/requests/bulk', deliberar: '/requests/s1' },
+        },
+      ],
+      page: { number: 0, size: 20, totalElements: 1, totalPages: 1 },
+      deliberadores: [{ id: 'p1', nome: 'Prof Dev' }],
+      _links: { bulk: '/requests/bulk' },
+    })
+    atribuirEmMassa.mockResolvedValue([])
+    renderFila()
+    fireEvent.click(await screen.findByRole('button', { name: 'Atribuir' }))
+    const barra = screen.getByRole('region', { name: 'Atribuição em massa' })
+    fireEvent.change(within(barra).getByLabelText('Selecionar deliberador'), { target: { value: 'p1' } })
+    fireEvent.click(within(barra).getByRole('button', { name: 'Atribuir' }))
     await waitFor(() => {
       expect(atribuirEmMassa).toHaveBeenCalledWith(['s1'], 'p1')
     })

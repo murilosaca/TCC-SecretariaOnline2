@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { academicoApi } from '../../api/academico'
 import { ApiError } from '../../api/client'
 import { estagiosApi } from '../../api/estagios'
 import { EstagiosSecretaria } from './EstagiosSecretaria'
@@ -11,12 +11,7 @@ vi.mock('../../api/estagios', () => ({
     listarDoEscopo: vi.fn(),
     criar: vi.fn(),
     atualizar: vi.fn(),
-  },
-}))
-
-vi.mock('../../api/academico', () => ({
-  academicoApi: {
-    listarAlunos: vi.fn(),
+    obter: vi.fn(),
   },
 }))
 
@@ -30,7 +25,9 @@ function renderPage() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return render(
     <QueryClientProvider client={client}>
-      <EstagiosSecretaria />
+      <MemoryRouter>
+        <EstagiosSecretaria />
+      </MemoryRouter>
     </QueryClientProvider>,
   )
 }
@@ -38,25 +35,9 @@ function renderPage() {
 describe('EstagiosSecretaria', () => {
   beforeEach(() => {
     vi.mocked(estagiosApi.listarDoEscopo).mockReset()
-    vi.mocked(academicoApi.listarAlunos).mockReset()
-    vi.mocked(academicoApi.listarAlunos).mockResolvedValue({
-      content: [
-        {
-          id: 'aluno-1',
-          nome: 'Novo Dev',
-          grr: 'GRR20240002',
-          emailInstitucional: 'novo.dev@ufpr.br',
-          idCurso: 'curso-1',
-          situacao: 'MATRICULADO',
-          ativo: true,
-        },
-      ],
-      page: { number: 0, size: 100, totalElements: 1, totalPages: 1 },
-      _links: {},
-    })
   })
 
-  it('sem o rel novo não oferece formulário nem pede UUID', async () => {
+  it('sem o rel novo não oferece criar e não embute formulário', async () => {
     vi.mocked(estagiosApi.listarDoEscopo).mockResolvedValue({
       ...paginaVazia,
       content: [
@@ -80,14 +61,14 @@ describe('EstagiosSecretaria', () => {
     await waitFor(() => {
       expect(screen.getByText('Empresa Fictícia')).toBeTruthy()
     })
+    expect(screen.queryByRole('link', { name: 'Novo estágio' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Salvar' })).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Editar' })).toBeNull()
+    expect(screen.queryByRole('link', { name: 'Editar' })).toBeNull()
     expect(screen.queryByRole('combobox', { name: 'Aluno' })).toBeNull()
-    expect(screen.queryByPlaceholderText(/uuid/i)).toBeNull()
-    expect(screen.getByText('Sem orientador')).toBeTruthy()
+    expect(within(screen.getByRole('table')).getByText('Sem orientador')).toBeTruthy()
   })
 
-  it('com novo lista alunos no select e edita só quem tem o rel', async () => {
+  it('com novo e editar aponta para páginas dedicadas', async () => {
     vi.mocked(estagiosApi.listarDoEscopo).mockResolvedValue({
       ...paginaVazia,
       _links: { novo: '/estagios' },
@@ -109,12 +90,14 @@ describe('EstagiosSecretaria', () => {
       ],
     })
     renderPage()
-    await waitFor(() => {
-      expect(screen.getByRole('option', { name: 'GRR20240002 — Novo Dev' })).toBeTruthy()
-    })
-    expect(screen.getByRole('button', { name: 'Editar' })).toBeTruthy()
-    expect(screen.queryByPlaceholderText(/uuid/i)).toBeNull()
-    expect(screen.getByText('Sem orientador')).toBeTruthy()
+    expect((await screen.findByRole('link', { name: 'Novo estágio' })).getAttribute('href')).toBe(
+      '/secretaria/estagios/nova',
+    )
+    expect((await screen.findByRole('link', { name: 'Editar' })).getAttribute('href')).toBe(
+      '/secretaria/estagios/e1',
+    )
+    expect(screen.queryByRole('button', { name: 'Salvar' })).toBeNull()
+    expect(within(screen.getByRole('table')).getByText('Sem orientador')).toBeTruthy()
   })
 
   it('mostra vazio, erro e 403', async () => {
@@ -126,6 +109,7 @@ describe('EstagiosSecretaria', () => {
     await waitFor(() => {
       expect(screen.getByText('Nenhum estágio registrado nos cursos da secretaria.')).toBeTruthy()
     })
+    expect(screen.getByRole('link', { name: 'Novo estágio' })).toBeTruthy()
     unmount()
 
     vi.mocked(estagiosApi.listarDoEscopo).mockRejectedValue(new Error('falha'))
@@ -141,6 +125,57 @@ describe('EstagiosSecretaria', () => {
     await waitFor(() => {
       expect(screen.getByText('Você não tem permissão para registrar estágios.')).toBeTruthy()
     })
-    expect(screen.queryByRole('button', { name: 'Salvar' })).toBeNull()
+    expect(screen.queryByRole('link', { name: 'Novo estágio' })).toBeNull()
+  })
+
+  it('filtra por busca e orientador sem nova chamada ao backend', async () => {
+    vi.mocked(estagiosApi.listarDoEscopo).mockResolvedValue({
+      ...paginaVazia,
+      _links: { novo: '/estagios' },
+      content: [
+        {
+          id: 'e1',
+          idAluno: 'aluno-1',
+          alunoNome: 'Novo Dev',
+          idCurso: 'curso-1',
+          empresa: 'Empresa Nova',
+          supervisor: 'Ana',
+          inicio: '2026-04-01',
+          fim: '2026-10-30',
+          situacao: 'ATIVO',
+          documentos: [],
+          pareceres: [],
+          _links: { self: '/estagios/e1' },
+        },
+        {
+          id: 'e2',
+          idAluno: 'aluno-2',
+          alunoNome: 'Outro Aluno',
+          idCurso: 'curso-1',
+          idOrientador: 'prof-1',
+          orientadorRotulo: 'Prof. Silva',
+          empresa: 'Acme',
+          supervisor: 'Bruno',
+          inicio: '2026-03-01',
+          fim: '2026-09-30',
+          situacao: 'ATIVO',
+          documentos: [],
+          pareceres: [],
+          _links: { self: '/estagios/e2' },
+        },
+      ],
+    })
+    renderPage()
+    await screen.findByText('Empresa Nova')
+    expect(estagiosApi.listarDoEscopo).toHaveBeenCalledTimes(1)
+
+    const filtros = screen.getByRole('form', { name: 'Filtros de estágios' })
+    fireEvent.change(within(filtros).getByLabelText('Busca'), { target: { value: 'Acme' } })
+    fireEvent.change(within(filtros).getByLabelText('Orientador'), { target: { value: 'com' } })
+    fireEvent.click(within(filtros).getByRole('button', { name: 'Filtrar' }))
+
+    expect(await screen.findByText('Acme')).toBeTruthy()
+    expect(screen.queryByText('Empresa Nova')).toBeNull()
+    expect(estagiosApi.listarDoEscopo).toHaveBeenCalledTimes(1)
   })
 })

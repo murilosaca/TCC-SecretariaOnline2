@@ -143,6 +143,7 @@ class RelatoriosCoordenacaoDevDataLoader(
             PeriodoDef(2025, 1, LocalDate.of(2025, 2, 17), LocalDate.of(2025, 6, 28)),
             PeriodoDef(2025, 2, LocalDate.of(2025, 8, 4), LocalDate.of(2025, 12, 13)),
             PeriodoDef(2026, 1, LocalDate.of(2026, 2, 16), LocalDate.of(2026, 6, 27)),
+            PeriodoDef(2026, 2, LocalDate.of(2026, 8, 3), LocalDate.of(2026, 12, 12)),
         )
         private val LOG = LoggerFactory.getLogger(RelatoriosCoordenacaoDevDataLoader::class.java)
     }

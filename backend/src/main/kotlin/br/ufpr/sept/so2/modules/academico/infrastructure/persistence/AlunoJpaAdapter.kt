@@ -74,5 +74,6 @@ class AlunoJpaAdapter(
 
     override fun deleteById(id: UUID) {
         jpaRepository.deleteById(id)
+        jpaRepository.flush()
     }
 }

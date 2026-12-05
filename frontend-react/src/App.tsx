@@ -33,9 +33,12 @@ import { NovaSenha } from './pages/publico/NovaSenha'
 import { RecuperarSenha } from './pages/publico/RecuperarSenha'
 import { VerificarCertificado } from './pages/publico/VerificarCertificado'
 import { VerificarProtocolo } from './pages/publico/VerificarProtocolo'
+import { AlunoFormulario } from './pages/secretaria/AlunoFormulario'
 import { Alunos } from './pages/secretaria/Alunos'
 import { Diplomas } from './pages/secretaria/Diplomas'
+import { EstagioFormulario } from './pages/secretaria/EstagioFormulario'
 import { EstagiosSecretaria } from './pages/secretaria/EstagiosSecretaria'
+import { TccFormulario } from './pages/secretaria/TccFormulario'
 import { TccsSecretaria } from './pages/secretaria/TccsSecretaria'
 import { Calendarios } from './pages/secretaria/Calendarios'
 import { PoolCoe } from './pages/comissoes/PoolCoe'
@@ -118,8 +121,14 @@ export default function App() {
           <Route path="professor/eventos" element={<ProfessorEventos />} />
           <Route path="secretaria/cursos" element={<Cursos />} />
           <Route path="secretaria/disciplinas" element={<Disciplinas />} />
+          <Route path="secretaria/alunos/nova" element={<AlunoFormulario />} />
+          <Route path="secretaria/alunos/:id" element={<AlunoFormulario />} />
           <Route path="secretaria/alunos" element={<Alunos />} />
+          <Route path="secretaria/estagios/nova" element={<EstagioFormulario />} />
+          <Route path="secretaria/estagios/:id" element={<EstagioFormulario />} />
           <Route path="secretaria/estagios" element={<EstagiosSecretaria />} />
+          <Route path="secretaria/tccs/nova" element={<TccFormulario />} />
+          <Route path="secretaria/tccs/:id" element={<TccFormulario />} />
           <Route path="secretaria/tccs" element={<TccsSecretaria />} />
           <Route path="secretaria/diplomas" element={<Diplomas />} />
           <Route path="secretaria/calendarios" element={<Calendarios />} />

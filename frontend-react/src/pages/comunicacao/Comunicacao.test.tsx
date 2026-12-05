@@ -89,6 +89,7 @@ describe('Comunicacao', () => {
     await waitFor(() => {
       expect(screen.getByText('Aviso institucional')).toBeTruthy()
     })
+    expect(screen.getByText('Média')).toBeTruthy()
     fireEvent.change(screen.getByLabelText('Lido'), { target: { value: 'false' } })
     fireEvent.change(screen.getByLabelText('Tipo'), { target: { value: 'INSTITUCIONAL' } })
     await waitFor(() => {
@@ -128,6 +129,8 @@ describe('Comunicacao', () => {
     await waitFor(() => {
       expect(screen.getByRole('button', { name: /Sem link/ })).toBeTruthy()
     })
+    expect(screen.getByText('Alta')).toBeTruthy()
+    expect(screen.getByText('Baixa')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: /Sem link/ }))
     expect(marcarLida).not.toHaveBeenCalled()
     fireEvent.click(screen.getByRole('button', { name: /Não lida/ }))
@@ -166,6 +169,8 @@ describe('Comunicacao', () => {
     await waitFor(() => {
       expect(screen.getByRole('link', { name: 'Ver ação' })).toBeTruthy()
     })
+    expect(screen.getByText('Alta')).toBeTruthy()
+    expect(screen.getByText('Baixa')).toBeTruthy()
     expect(screen.getAllByRole('link', { name: 'Ver ação' })).toHaveLength(1)
     expect(screen.getByRole('link', { name: 'Ver ação' }).getAttribute('href')).toBe('/perfil')
   })

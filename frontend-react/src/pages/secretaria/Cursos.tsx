@@ -92,7 +92,7 @@ export function Cursos() {
     <section className="page">
       <header className="page-head">
         <h1>Cursos</h1>
-        <p>CRUD alinhado a RF-F5-004-a. Coordenador e secretários via picker (F7.1).</p>
+        <p>Coordenador, secretários e horas formativas do curso.</p>
       </header>
       {forbidden && (
         <p className="empty" role="status">

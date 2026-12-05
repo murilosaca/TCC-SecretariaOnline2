@@ -47,8 +47,7 @@ export function PrimeiroAcesso() {
     <section className="page first-access">
       <h1>Primeiro acesso</h1>
       <p className="lead">
-        Defina uma senha pessoal forte e aceite a política de privacidade (LGPD) para desbloquear o sistema
-        (RF-F1-002).
+        Defina uma senha pessoal forte e aceite a política de privacidade (LGPD) para desbloquear o sistema.
       </p>
       {aviso && (
         <div className="banner danger" role="alert" aria-live="assertive">

@@ -69,6 +69,31 @@ describe('ProfessorEventoOperacao', () => {
     expect((await screen.findByText('Bia')).textContent).toContain('Bia')
     expect(screen.getByText('Sem conta').textContent).toContain('Sem conta')
     expect(screen.getByText('Inelegíveis: 2').textContent).toContain('Inelegíveis: 2')
+    expect(screen.getByText('2 presentes')).toBeTruthy()
+  })
+
+  it('com pin 123456 pede para ditar o código e mostra 1 presente', async () => {
+    vi.mocked(eventosApi.sessaoHost).mockResolvedValue(sessao({ pin: '123456', presentes: 1 }))
+    renderPainel()
+    expect(await screen.findByText('Dite este código para a turma.')).toBeTruthy()
+    expect(screen.getByLabelText('PIN de presença').textContent).toContain('123456')
+    expect(screen.getByText('1 presente')).toBeTruthy()
+    expect(screen.getByText('1 presente').className).not.toContain('muted')
+  })
+
+  it('com token de QR pede para mostrar o QR', async () => {
+    vi.mocked(eventosApi.sessaoHost).mockResolvedValue(
+      sessao({
+        attendanceMode: 'QR_SINGLE',
+        pin: null,
+        token: 'qr-token-ativo',
+        presentes: 0,
+      }),
+    )
+    renderPainel()
+    expect(await screen.findByText('Mostre este QR para a turma.')).toBeTruthy()
+    expect(screen.getByText('Nenhum presente')).toBeTruthy()
+    expect(screen.queryByText('Dite este código para a turma.')).toBeNull()
   })
 
   it('mostra erro ao falhar a sessão', async () => {

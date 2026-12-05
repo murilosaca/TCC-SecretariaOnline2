@@ -102,8 +102,7 @@ export function Alunos() {
       )}
       {cursosIndisponiveis && (
         <div className="banner danger" role="alert">
-          Não foi possível carregar os cursos. Sem eles o cadastro de alunos fica indisponível
-          (nesta fatia as capabilities de cadastro acadêmico andam juntas).
+          Não foi possível carregar os cursos. Sem eles o cadastro de alunos fica indisponível.
         </div>
       )}
       {(erro || (lista.isError && !forbidden)) && (

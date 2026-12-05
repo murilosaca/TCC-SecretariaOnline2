@@ -68,6 +68,18 @@ describe('Login', () => {
     })
   })
 
+  it('mostra o título do portal e deixa a consulta de protocolo fora do cartão', () => {
+    renderLogin()
+    expect(screen.getByRole('heading', { name: 'Secretaria Online 2' }).textContent).toBe('Secretaria Online 2')
+    expect(screen.queryByRole('button', { name: 'Consultar protocolo' })).toBeNull()
+    expect(screen.getByRole('link', { name: 'Verificar protocolo' }).getAttribute('href')).toBe(
+      '/publico/verificar-protocolo',
+    )
+    expect(
+      screen.getAllByRole('link').some((link) => link.getAttribute('href') === '/publico/verificar-certificado/demo'),
+    ).toBe(false)
+  })
+
   it('primeiro acesso ignora from', async () => {
     login.mockResolvedValue({ mustChangePassword: true, accessToken: 'x', expiresIn: 900, tokenType: 'Bearer' })
     renderLogin('/eventos/abc/presenca')

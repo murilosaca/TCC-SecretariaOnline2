@@ -43,7 +43,7 @@ describe('TiposSolicitacao', () => {
     fireEvent.click(await screen.findByRole('button', { name: /Declaração simples/ }))
     const publicar = screen.getByRole('button', { name: 'Publicar' }) as HTMLButtonElement
     expect(publicar.disabled).toBe(false)
-    fireEvent.change(screen.getByLabelText('form_schema'), { target: { value: '{' } })
+    fireEvent.change(screen.getByLabelText('Esquema do formulário (form_schema)'), { target: { value: '{' } })
     expect((screen.getByRole('button', { name: 'Publicar' }) as HTMLButtonElement).disabled).toBe(true)
     expect(screen.getByText(/JSON inválido na linha/)).toBeTruthy()
   })

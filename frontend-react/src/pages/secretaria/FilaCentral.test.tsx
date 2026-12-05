@@ -7,6 +7,16 @@ import { FilaCentral } from './FilaCentral'
 const listarFilaCurso = vi.fn()
 const atribuirEmMassa = vi.fn()
 
+vi.mock('../../api/academico', () => ({
+  academicoApi: {
+    listarCursos: () =>
+      Promise.resolve({
+        content: [],
+        page: { number: 0, size: 100, totalElements: 0, totalPages: 0 },
+      }),
+  },
+}))
+
 vi.mock('../../api/solicitacoes', () => ({
   solicitacoesApi: {
     listarFilaCurso: (...args: unknown[]) => listarFilaCurso(...args),

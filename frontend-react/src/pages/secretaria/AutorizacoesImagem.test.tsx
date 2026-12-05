@@ -75,6 +75,6 @@ describe('AutorizacoesImagem', () => {
     fireEvent.click(await screen.findByRole('checkbox', { name: 'Selecionar Ana' }))
     fireEvent.click(screen.getByRole('button', { name: 'Aprovar' }))
     expect((await screen.findByRole('alert')).textContent).toContain('img-1')
-    await waitFor(() => expect(screen.getByText('ABERTA')).toBeTruthy())
+    await waitFor(() => expect(screen.getByText('Aberta')).toBeTruthy())
   })
 })

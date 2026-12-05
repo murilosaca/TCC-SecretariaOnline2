@@ -99,7 +99,51 @@ describe('Estatisticas (F5.18)', () => {
     expect(screen.getByRole('heading', { name: 'Presenças confirmadas' })).toBeTruthy()
     expect(screen.getByRole('heading', { name: 'Horas formativas validadas' })).toBeTruthy()
     expect(screen.getByText(/Tipo mais frequente: Declaração de vínculo/)).toBeTruthy()
+    expect(screen.getByText(/Estado predominante: Aberta/)).toBeTruthy()
     expect(screen.getByText(/Presenças confirmadas: 8 de 10/)).toBeTruthy()
+
+    const porEstado = screen.getByRole('heading', { name: 'Solicitações por estado' }).closest('figure')
+    expect(porEstado?.querySelector('path')).toBeNull()
+    expect(porEstado?.querySelector('.chart-axis')).toBeNull()
+    expect(porEstado?.textContent).toContain('Aberta')
+    expect(porEstado?.textContent).toContain('Deliberada')
+
+    const porTipo = screen.getByRole('heading', { name: 'Solicitações por tipo' }).closest('figure')
+    expect(porTipo?.textContent).toContain('Declaração de vínculo')
+    expect(porTipo?.textContent).not.toContain('DECLARACAO_VINCULO')
+    expect(porTipo?.querySelector('path')).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'Presenças confirmadas' }).closest('figure')?.querySelector('path')).toBeTruthy()
+  })
+
+  it('solicitações por estado vazias não desenham eixo nem linha', async () => {
+    obter.mockResolvedValue({
+      ...payload,
+      solicitacoesPorEstado: [],
+    })
+    renderPage()
+    const figura = (await screen.findByRole('heading', { name: 'Solicitações por estado' })).closest('figure')
+    expect(figura?.textContent).toContain('Sem solicitações no período.')
+    expect(figura?.querySelector('svg')).toBeNull()
+    expect(figura?.querySelector('path')).toBeNull()
+    expect(figura?.querySelector('.chart-axis')).toBeNull()
+  })
+
+  it('ordena as barras de solicitações por estado da maior quantidade para a menor', async () => {
+    obter.mockResolvedValue({
+      ...payload,
+      solicitacoesPorEstado: [
+        { estado: 'ABERTA', quantidade: 1 },
+        { estado: 'DELIBERADA', quantidade: 4 },
+      ],
+    })
+    renderPage()
+    const figura = (await screen.findByRole('heading', { name: 'Solicitações por estado' })).closest('figure')
+    const itens = figura?.querySelectorAll('.bar-chart li')
+    expect(itens?.[0]?.textContent).toContain('Deliberada')
+    expect(itens?.[0]?.textContent).toContain('4')
+    expect(itens?.[1]?.textContent).toContain('Aberta')
+    expect(figura?.textContent).toContain('Estado predominante: Deliberada (4).')
+    expect(figura?.querySelector('path')).toBeNull()
   })
 
   it('persiste filtros na URL ao aplicar', async () => {
@@ -123,7 +167,7 @@ describe('Estatisticas (F5.18)', () => {
     })
   })
 
-  it('atualiza drill-down ao escolher tipo', async () => {
+  it('atualiza o detalhe ao escolher tipo', async () => {
     obter.mockResolvedValue(payload)
     renderPage()
 
@@ -131,7 +175,7 @@ describe('Estatisticas (F5.18)', () => {
       expect(screen.getByRole('button', { name: 'Declaração de vínculo' })).toBeTruthy()
     })
     fireEvent.click(screen.getByRole('button', { name: 'Declaração de vínculo' }))
-    expect(screen.getByRole('heading', { name: /Drill-down · Declaração de vínculo/ })).toBeTruthy()
+    expect(screen.getByRole('heading', { name: /Detalhe · Declaração de vínculo/ })).toBeTruthy()
     expect(screen.getByText('2026-0001')).toBeTruthy()
     expect(screen.getByText('2026-0002')).toBeTruthy()
     expect(screen.queryByText('2026-0003')).toBeNull()

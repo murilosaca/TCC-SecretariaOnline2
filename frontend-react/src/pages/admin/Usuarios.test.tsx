@@ -102,4 +102,35 @@ describe('Usuarios (F7.1)', () => {
     fireEvent.click(screen.getByText('Confirmar envio'))
     expect(await screen.findByText(/Link de redefinição enviado/)).toBeTruthy()
   })
+
+  it('Desativar na linha não é danger e Confirmar desativação é', async () => {
+    listarUsuarios.mockResolvedValue({
+      content: [
+        {
+          id: 'u1',
+          nome: 'Admin Dev',
+          emailInstitucional: 'admin.dev@ufpr.br',
+          ativo: true,
+          senhaAlterada: true,
+          updatedAt: '2026-03-01T12:00:00Z',
+          _links: {
+            self: '/admin/usuarios/u1',
+            desativar: '/admin/usuarios/u1/desativar',
+          },
+        },
+      ],
+      page: { number: 0, size: 20, totalElements: 1, totalPages: 1 },
+    })
+    renderPage()
+    const desativar = await screen.findByRole('button', { name: 'Desativar' })
+    expect(desativar.classList.contains('danger')).toBe(false)
+    expect(desativar.classList.contains('ghost')).toBe(true)
+    fireEvent.click(desativar)
+    const dialogo = screen.getByRole('alertdialog')
+    const confirmar = screen.getByRole('button', { name: 'Confirmar desativação' })
+    expect(confirmar.classList.contains('danger')).toBe(true)
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Cancelar' }))
+    fireEvent.keyDown(dialogo, { key: 'Escape' })
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+  })
 })

@@ -67,7 +67,7 @@ export function Disciplinas() {
     <section className="page">
       <header className="page-head">
         <h1>Disciplinas</h1>
-        <p>Código único por curso (RF-F5-004-b).</p>
+        <p>Código único por curso.</p>
       </header>
       {forbidden && (
         <p className="empty" role="status">
@@ -76,8 +76,7 @@ export function Disciplinas() {
       )}
       {cursosIndisponiveis && (
         <div className="banner danger" role="alert">
-          Não foi possível carregar os cursos. Sem eles o cadastro de disciplinas fica indisponível
-          (nesta fatia as capabilities de cadastro acadêmico andam juntas).
+          Não foi possível carregar os cursos. Sem eles o cadastro de disciplinas fica indisponível.
         </div>
       )}
       {(erro || (lista.isError && !forbidden)) && (

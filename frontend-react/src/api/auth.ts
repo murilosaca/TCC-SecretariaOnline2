@@ -15,10 +15,19 @@ export type Sessao = {
   _links?: HateoasLinks
 }
 
+let refreshInFlight: Promise<LoginResponse> | null = null
+
 export const authApi = {
   login: (identificador: string, senha: string) =>
     api.post<LoginResponse>('/auth/login', { identificador, senha }),
-  refresh: () => api.post<LoginResponse>('/auth/refresh'),
+  refresh: () => {
+    if (!refreshInFlight) {
+      refreshInFlight = api.post<LoginResponse>('/auth/refresh').finally(() => {
+        refreshInFlight = null
+      })
+    }
+    return refreshInFlight
+  },
   logout: () => api.post<void>('/auth/logout'),
   me: () => api.get<Sessao>('/auth/me'),
   recuperarSenha: (email: string) => api.post<void>('/auth/recuperar-senha', { email }),

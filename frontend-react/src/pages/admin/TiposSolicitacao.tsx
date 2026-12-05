@@ -4,6 +4,7 @@ import { ApiError } from '../../api/client'
 import { erroJson, schemaDe, tiposSolicitacaoApi, type TipoEditor } from '../../api/tiposSolicitacao'
 import { useActions } from '../../hooks/useActions'
 import { fieldsFromSchema } from '../../lib/formSchema'
+import { rotuloEstadoSolicitacao, rotuloStatusTipo } from '../../lib/rotulos'
 
 const FORM_VAZIO = '{\n  "type": "object",\n  "properties": {}\n}'
 const FLUXO_VAZIO =
@@ -77,7 +78,7 @@ export function TiposSolicitacao() {
             {(lista.data?.content ?? []).map((item) => (
               <li key={item.id}>
                 <button type="button" onClick={() => escolher(item)}>
-                  {item.nome} <span className="badge">{item.status}</span>
+                  {item.nome} <span className="badge">{rotuloStatusTipo(item.status)}</span>
                 </button>
               </li>
             ))}
@@ -97,7 +98,7 @@ export function TiposSolicitacao() {
         </div>
         <div>
           <h2>Editores</h2>
-          <label htmlFor="editor-form">form_schema</label>
+          <label htmlFor="editor-form">Esquema do formulário (form_schema)</label>
           <textarea
             id="editor-form"
             className={erroForm ? 'invalid' : undefined}
@@ -110,7 +111,7 @@ export function TiposSolicitacao() {
               {erroForm}
             </p>
           )}
-          <label htmlFor="editor-fluxo">workflow_json</label>
+          <label htmlFor="editor-fluxo">Fluxo (workflow_json)</label>
           <textarea
             id="editor-fluxo"
             className={erroFluxo ? 'invalid' : undefined}
@@ -157,9 +158,13 @@ export function TiposSolicitacao() {
           <ul aria-label="Grafo do workflow">
             {grafo.map((no) => (
               <li key={no.estado}>
-                <strong>{no.estado}</strong>
+                <strong>{rotuloEstadoSolicitacao(no.estado)}</strong>
+                <span className="muted"> {no.estado}</span>
                 {no.arestas.map((aresta) => (
-                  <span key={aresta}> → {aresta}</span>
+                  <span key={`${aresta.acao}-${aresta.destino}`}>
+                    {' → '}
+                    {aresta.acao} {rotuloEstadoSolicitacao(aresta.destino)} {aresta.destino}
+                  </span>
                 ))}
               </li>
             ))}
@@ -170,13 +175,13 @@ export function TiposSolicitacao() {
   )
 }
 
-function nosDoFluxo(texto: string): { estado: string; arestas: string[] }[] {
+function nosDoFluxo(texto: string): { estado: string; arestas: { acao: string; destino: string }[] }[] {
   const schema = schemaDe(texto) as { states?: Record<string, { on?: Record<string, string> }> } | null
   if (!schema?.states) {
     return []
   }
   return Object.entries(schema.states).map(([estado, valor]) => ({
     estado,
-    arestas: Object.entries(valor.on ?? {}).map(([acao, destino]) => `${acao} ${destino}`),
+    arestas: Object.entries(valor.on ?? {}).map(([acao, destino]) => ({ acao, destino })),
   }))
 }

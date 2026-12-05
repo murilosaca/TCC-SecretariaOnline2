@@ -48,7 +48,7 @@ export function PresencaEvento() {
       <header className="page-head">
         <div>
           <h1>{sessao.data?.titulo ?? 'Presença no evento'}</h1>
-          <p className="muted">Proof of Stay · validação web (RF-F1-009).</p>
+          <p className="muted">Proof of Stay · validação web.</p>
         </div>
         <Link to="/eventos" className="ghost-link">
           Voltar aos eventos

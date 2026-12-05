@@ -1,4 +1,4 @@
-import { FormEvent, useEffect, useState } from 'react'
+import { FormEvent, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { adminApi } from '../../api/admin'
 import { ApiError } from '../../api/client'
@@ -18,6 +18,21 @@ export function Usuarios() {
   const [info, setInfo] = useState<string | null>(null)
   const [confirmReset, setConfirmReset] = useState<AdminUsuario | null>(null)
   const [confirmDesativar, setConfirmDesativar] = useState<AdminUsuario | null>(null)
+  const cancelarDesativarRef = useRef<HTMLButtonElement>(null)
+
+  useLayoutEffect(() => {
+    if (!confirmDesativar) {
+      return
+    }
+    cancelarDesativarRef.current?.focus()
+    function fechar(event: KeyboardEvent) {
+      if (event.key === 'Escape') {
+        setConfirmDesativar(null)
+      }
+    }
+    document.addEventListener('keydown', fechar)
+    return () => document.removeEventListener('keydown', fechar)
+  }, [confirmDesativar])
 
   useEffect(() => {
     const t = window.setTimeout(() => setDebounced(termo.trim()), 300)
@@ -105,7 +120,7 @@ export function Usuarios() {
     <section className="page">
       <header className="page-head">
         <h1>Usuários</h1>
-        <p>F7.1 / F7.8 — criar, editar, desativar e reset por link. Ações só via `_links`.</p>
+        <p>Crie, edite e desative usuários. A senha é definida por link de uso único.</p>
       </header>
 
       {forbidden && (
@@ -144,8 +159,7 @@ export function Usuarios() {
         <form className="panel" onSubmit={onSubmit}>
           <h2>{editandoId ? 'Editar usuário' : 'Novo usuário'}</h2>
           <p className="muted">
-            A senha é gerada pelo sistema e nunca aparece nesta tela. Perfis/matriz FGAC ficam na fatia
-            32.
+            A senha é gerada pelo sistema e nunca aparece nesta tela. Os perfis são geridos na tela de perfis.
           </p>
           <div className="grid">
             <label>
@@ -244,7 +258,12 @@ export function Usuarios() {
           >
             Confirmar desativação
           </button>
-          <button type="button" className="ghost" onClick={() => setConfirmDesativar(null)}>
+          <button
+            type="button"
+            className="ghost"
+            ref={cancelarDesativarRef}
+            onClick={() => setConfirmDesativar(null)}
+          >
             Cancelar
           </button>
         </div>
@@ -298,7 +317,7 @@ function UsuarioLinha({
           </button>
         )}
         {actions.can('desativar') && (
-          <button type="button" className="danger" onClick={onDesativar}>
+          <button type="button" className="ghost" onClick={onDesativar}>
             Desativar
           </button>
         )}

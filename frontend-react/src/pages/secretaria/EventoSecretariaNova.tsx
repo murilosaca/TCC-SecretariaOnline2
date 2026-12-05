@@ -4,14 +4,10 @@ import { useMutation, useQuery } from '@tanstack/react-query'
 import { academicoApi } from '../../api/academico'
 import { ApiError } from '../../api/client'
 import { eventosApi } from '../../api/eventos'
+import { rotuloModoPresenca } from '../../lib/rotulos'
 import { isDualMode, type AttendanceMode } from '../../models/evento'
 
-const MODOS: { valor: AttendanceMode; rotulo: string }[] = [
-  { valor: 'SECRET_SINGLE', rotulo: 'SECRET_SINGLE — PIN, só entrada' },
-  { valor: 'SECRET_DUAL', rotulo: 'SECRET_DUAL — PIN, entrada e saída' },
-  { valor: 'QR_SINGLE', rotulo: 'QR_SINGLE — token QR, só entrada' },
-  { valor: 'QR_DUAL', rotulo: 'QR_DUAL — token QR, entrada e saída' },
-]
+const MODOS: AttendanceMode[] = ['SECRET_SINGLE', 'SECRET_DUAL', 'QR_SINGLE', 'QR_DUAL']
 
 export function EventoSecretariaFormulario() {
   const { id } = useParams()
@@ -161,8 +157,8 @@ export function EventoSecretariaFormulario() {
             onChange={(event) => setAttendanceMode(event.target.value as AttendanceMode)}
           >
             {MODOS.map((modo) => (
-              <option key={modo.valor} value={modo.valor}>
-                {modo.rotulo}
+              <option key={modo} value={modo}>
+                {rotuloModoPresenca(modo)}
               </option>
             ))}
           </select>

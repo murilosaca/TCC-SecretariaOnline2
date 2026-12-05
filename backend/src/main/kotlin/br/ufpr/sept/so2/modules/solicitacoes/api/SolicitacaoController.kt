@@ -183,7 +183,7 @@ class SolicitacaoController(
 
         val pagina = listarFilaCursoUseCase.execute(
             principal.userId,
-            if (somenteAtraso && estado.isNullOrBlank()) "TODOS" else estado,
+            if (somenteAtraso && estado.isNullOrBlank()) "ABERTA" else estado,
             tipo,
             curso,
             somenteAtraso,

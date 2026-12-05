@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { jobsApi, type OutboxEvento } from '../../api/jobs'
 import { ApiError } from '../../api/client'
 import { useActions } from '../../hooks/useActions'
+import { rotuloStatusJob } from '../../lib/rotulos'
 
 const ABAS = ['PENDING', 'PROCESSING', 'SENT', 'FAILED', 'DEAD'] as const
 
@@ -25,7 +26,7 @@ export function Jobs() {
       <header className="page-head">
         <div>
           <h1 id="jobs-titulo">Jobs e Outbox</h1>
-          <p className="muted">Reentrega só aparece quando a resposta traz `_links.retry`.</p>
+          <p className="muted">A reentrega só aparece quando a API autoriza essa ação.</p>
         </div>
       </header>
       {lista.data?.alertaLatencia && (
@@ -41,7 +42,7 @@ export function Jobs() {
             <p>Último run: {job.ultimoRun ?? '—'}</p>
             <p>Próximo run: {job.proximoRun ?? '—'}</p>
             <p>
-              <span className={badgeJob(job.status)}>{job.status}</span>
+              <span className={badgeJob(job.status)}>{rotuloStatusJob(job.status)}</span>
             </p>
           </article>
         ))}
@@ -55,7 +56,7 @@ export function Jobs() {
             aria-selected={status === aba}
             onClick={() => setStatus(aba)}
           >
-            {aba}
+            {rotuloStatusJob(aba)}
           </button>
         ))}
       </div>
@@ -112,7 +113,7 @@ function Linha({ evento, onRetry }: { evento: OutboxEvento; onRetry: (path: stri
       <td>{evento.createdAt}</td>
       <td>
         <span className={evento.status === 'DEAD' ? 'badge neutral' : danger ? 'badge danger' : 'badge'}>
-          {evento.status}
+          {rotuloStatusJob(evento.status)}
         </span>
         {actions.can('retry') && (
           <button type="button" onClick={() => onRetry(actions.href('retry')!)}>

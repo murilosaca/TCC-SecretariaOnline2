@@ -62,7 +62,7 @@ describe('VerificarProtocolo', () => {
       expect(screen.getByText('PROT-2026-00001')).toBeTruthy()
     })
     expect(screen.getByText('Declaração simples')).toBeTruthy()
-    expect(screen.getByText('EM_ANALISE')).toBeTruthy()
+    expect(screen.getByText('Em análise')).toBeTruthy()
     expect(screen.getByText('abcd1234…9012')).toBeTruthy()
     expect(screen.queryByText(/Tela prevista/)).toBeNull()
     expect(screen.getByLabelText('Selecionar arquivo')).toBeTruthy()

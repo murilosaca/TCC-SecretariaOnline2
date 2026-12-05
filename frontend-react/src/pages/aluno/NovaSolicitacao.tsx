@@ -53,6 +53,12 @@ export function NovaSolicitacao() {
     queryFn: () => academicoApi.listarAlunos(undefined, termoDebounced, 0, 8),
     enabled: interna && termoDebounced.length >= 2 && aluno == null,
   })
+  const sugestoesAluno = buscaAluno.data?.content ?? []
+  const listaAlunoAberta =
+    interna &&
+    aluno == null &&
+    termoDebounced.length >= 2 &&
+    (buscaAluno.isFetching || buscaAluno.isSuccess || buscaAluno.isError)
 
   const criar = useMutation({
     mutationFn: async () => {
@@ -97,11 +103,16 @@ export function NovaSolicitacao() {
   }
 
   function escolherTipo(tipo: RequestType) {
+    if (interna && aluno == null) {
+      return
+    }
     setTipoCodigo(tipo.codigo)
     setValues({})
     setErrors({})
     setPasso(2)
   }
+
+  const podeEscolherTipo = !interna || aluno != null
 
   function continuarFormulario() {
     if (!tipoSelecionado) {
@@ -157,42 +168,61 @@ export function NovaSolicitacao() {
       {passo === 1 && (
         <div>
           {interna && (
-            <div className="panel">
-              <label htmlFor="em-nome-de">Em nome de</label>
-              <input
-                id="em-nome-de"
-                role="combobox"
-                aria-autocomplete="list"
-                aria-expanded={Boolean(buscaAluno.data && buscaAluno.data.content.length > 0 && !aluno)}
-                aria-controls="em-nome-de-lista"
-                value={aluno ? `${aluno.nome} — ${aluno.grr}` : termoAluno}
-                onChange={(event) => {
-                  setAluno(null)
-                  setTermoAluno(event.target.value)
-                }}
-              />
-              <ul id="em-nome-de-lista" role="listbox">
-                {(buscaAluno.data?.content ?? []).map((item) => (
-                  <li key={item.id}>
-                    <button type="button" onClick={() => setAluno(item)}>
-                      {item.nome} — {item.grr}
-                    </button>
-                  </li>
-                ))}
-              </ul>
-              {aluno == null && <p className="muted">Busque o aluno por GRR ou nome.</p>}
+            <div className="panel busca-aluno-panel">
+              <div className="busca-aluno-campo">
+                <label htmlFor="em-nome-de">Em nome de</label>
+                <input
+                  id="em-nome-de"
+                  role="combobox"
+                  aria-autocomplete="list"
+                  aria-expanded={listaAlunoAberta}
+                  aria-controls="em-nome-de-lista"
+                  placeholder="Nome ou GRR"
+                  value={aluno ? `${aluno.nome} — ${aluno.grr}` : termoAluno}
+                  onChange={(event) => {
+                    setAluno(null)
+                    setTermoAluno(event.target.value)
+                  }}
+                />
+                {listaAlunoAberta && (
+                  <ul id="em-nome-de-lista" className="combobox-sugestoes" role="listbox">
+                    {sugestoesAluno.map((item) => (
+                      <li key={item.id} role="option">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setAluno(item)
+                            setTermoAluno('')
+                          }}
+                        >
+                          {item.nome} — {item.grr}
+                        </button>
+                      </li>
+                    ))}
+                    {!buscaAluno.isFetching && sugestoesAluno.length === 0 && (
+                      <li className="muted">Nenhum aluno encontrado.</li>
+                    )}
+                  </ul>
+                )}
+                {aluno == null && (
+                  <p className="muted caption">
+                    Digite pelo menos 2 caracteres para buscar. Selecione o aluno antes de escolher o tipo.
+                  </p>
+                )}
+              </div>
             </div>
           )}
           {tipos.isLoading && <p className="muted">Carregando tipos…</p>}
           {tipos.data && publicados.length === 0 && (
             <p className="empty">Nenhum tipo de solicitação disponível para você.</p>
           )}
-          <div className="cards">
+          <div className={`cards${podeEscolherTipo ? '' : ' cards-bloqueados'}`} aria-disabled={!podeEscolherTipo}>
             {publicados.map((tipo) => (
               <button
                 key={tipo.id}
                 type="button"
                 className="card tipo-card"
+                disabled={!podeEscolherTipo}
                 onClick={() => escolherTipo(tipo)}
               >
                 <h2>{tipo.nome}</h2>

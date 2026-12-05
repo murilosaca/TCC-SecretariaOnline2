@@ -193,15 +193,29 @@ describe('Inicio', () => {
     expect(dashboardSecretaria).not.toHaveBeenCalled()
   })
 
-  it('secretaria carrega o BFF da secretaria e os atalhos só com _links', async () => {
-    links = { inicio: '/inicio', painel: '/bff/dashboard/secretary' }
+  it('secretaria carrega o BFF e mostra KPIs sem o card de atalhos', async () => {
+    links = {
+      inicio: '/inicio',
+      painel: '/bff/dashboard/secretary',
+      deliberar: '/solicitacoes?to=me',
+    }
     dashboardSecretaria.mockResolvedValue({
       saudacao: { nome: 'Secretaria Dev' },
       periodoVigente: null,
       alertaPeriodoAusente: true,
       kpis: { abertas: 0, atrasadas: 0, concluidasHoje: 1, eventosDia: 0 },
       alertasSla: 0,
-      filaPriorizada: [],
+      filaPriorizada: [
+        {
+          id: 'sol-1',
+          protocolo: 'PROT-1',
+          tipoNome: 'Declaração',
+          estado: 'EM_ANALISE',
+          prazoEm: null,
+          slaStatus: null,
+          href: '/solicitacoes/sol-1',
+        },
+      ],
       agendaDia: [],
       _links: {
         self: '/bff/dashboard/secretary',
@@ -219,14 +233,19 @@ describe('Inicio', () => {
     expect(dashboardSecretaria).toHaveBeenCalled()
     expect(dashboardAluno).not.toHaveBeenCalled()
     expect(dashboardProfessor).not.toHaveBeenCalled()
-    expect(screen.getByText('Nenhuma solicitação aberta nos seus cursos.')).toBeTruthy()
+    expect(screen.getByText('Solicitações abertas')).toBeTruthy()
+    expect(screen.getByText('Solicitações atrasadas')).toBeTruthy()
+    expect(screen.getByText('Solicitações concluídas hoje')).toBeTruthy()
+    expect(screen.getByText('Eventos do dia')).toBeTruthy()
     expect(screen.getAllByText('0').length).toBeGreaterThanOrEqual(2)
-    expect(screen.getByRole('link', { name: 'Cursos' })).toBeTruthy()
-    expect(screen.getByRole('link', { name: 'Alunos' })).toBeTruthy()
     expect(screen.getByRole('link', { name: 'Ver fila de solicitações' })).toBeTruthy()
     expect(screen.getByRole('link', { name: 'Ver solicitações atrasadas' })).toBeTruthy()
     expect(screen.getByRole('link', { name: 'Ver eventos da secretaria' })).toBeTruthy()
-    expect(screen.queryByRole('link', { name: 'Importações' })).toBeNull()
+    expect(screen.getByRole('link', { name: 'Deliberar' }).getAttribute('href')).toBe(
+      '/solicitacoes/sol-1/deliberar',
+    )
+    expect(screen.queryByRole('heading', { name: 'Atalhos' })).toBeNull()
+    expect(screen.queryByRole('link', { name: 'Cursos' })).toBeNull()
     expect(screen.getByText(/Não há período letivo vigente/)).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Atualizar' }))
     await waitFor(() => expect(dashboardSecretaria.mock.calls.length).toBeGreaterThan(1))
@@ -243,6 +262,6 @@ describe('Inicio', () => {
         screen.getByText('Nenhum curso vinculado à sua secretaria foi encontrado.'),
       ).toBeTruthy()
     })
-    expect(screen.queryByText('Abertas')).toBeNull()
+    expect(screen.queryByText('Solicitações abertas')).toBeNull()
   })
 })

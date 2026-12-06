@@ -44,18 +44,11 @@ class TccDevDataLoader(
             return
         }
         val aluno = alunoRepository.findByGrr(GRR_ALUNO).orElse(null)
-        val colega = alunoRepository.findByGrr(GRR_COLEGA).orElse(null)
-        if (aluno == null && colega == null) {
-            LOG.warn("Seed de TCC ignorado: cadastro dos alunos de desenvolvimento ausente.")
+        if (aluno == null) {
+            LOG.warn("Seed de TCC ignorado: cadastro do aluno de desenvolvimento ausente.")
             return
         }
-        var submetidos = 0
-        if (aluno != null) {
-            submetidos += garantirSubmetido(aluno, orientador, TITULO_ALUNO)
-        }
-        if (colega != null) {
-            submetidos += garantirSubmetido(colega, orientador, TITULO_COLEGA)
-        }
+        val submetidos = garantirSubmetido(aluno, orientador, TITULO_ALUNO)
         LOG.info(
             "TCCs de desenvolvimento prontos para revisão ({} submetido(s), orientador {}).",
             submetidos,
@@ -91,10 +84,8 @@ class TccDevDataLoader(
 
     companion object {
         private const val GRR_ALUNO = "GRR20240001"
-        private const val GRR_COLEGA = "GRR20240002"
         private const val EMAIL_ORIENTADOR = "professor.dev@ufpr.br"
         private const val TITULO_ALUNO = "Plataforma de secretaria acadêmica para o SEPT"
-        private const val TITULO_COLEGA = "Automação de trâmites da secretaria do SEPT"
         private const val NOME_ARQUIVO = "tcc-dev.pdf"
         private val PDF_DEV = "%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n".toByteArray()
         private val LOG = LoggerFactory.getLogger(TccDevDataLoader::class.java)

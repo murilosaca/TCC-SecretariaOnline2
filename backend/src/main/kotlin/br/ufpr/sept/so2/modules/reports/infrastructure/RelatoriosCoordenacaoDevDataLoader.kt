@@ -49,7 +49,6 @@ class RelatoriosCoordenacaoDevDataLoader(
             return
         }
         val aluno = alunoRepository.findByGrr(GRR_ALUNO).orElse(null)
-        val colega = alunoRepository.findByGrr(GRR_COLEGA).orElse(null)
         if (aluno == null) {
             LOG.warn("Seed de relatórios ignorado: aluno de desenvolvimento ausente.")
             return
@@ -94,10 +93,9 @@ class RelatoriosCoordenacaoDevDataLoader(
 
         PERIODOS.forEachIndexed { indice, def ->
             val meio = def.inicio.plusDays(45).atStartOfDay().atOffset(ZoneOffset.UTC)
-            val alvo = if (indice % 2 == 0) aluno else (colega ?: aluno)
             val aprovada = Formativa.viaComprovante(
                 Uuids.v7(),
-                alvo.id,
+                aluno.id,
                 tipo.id,
                 "$TITULO_PREFIXO ${def.ano}-${def.semestre} aprovada",
                 4 + indice * 2,
@@ -134,7 +132,6 @@ class RelatoriosCoordenacaoDevDataLoader(
 
     companion object {
         private const val GRR_ALUNO = "GRR20240001"
-        private const val GRR_COLEGA = "GRR20240002"
         private const val EMAIL_CAAF = "caaf.dev@ufpr.br"
         private const val EMAIL_PROFESSOR = "professor.dev@ufpr.br"
         private const val TIPO_NOME = "Curso de extensão"

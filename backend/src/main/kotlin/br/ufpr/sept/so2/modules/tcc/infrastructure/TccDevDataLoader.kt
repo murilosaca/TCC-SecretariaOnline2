@@ -11,8 +11,8 @@ import br.ufpr.sept.so2.modules.tcc.application.ports.TccRepository
 import br.ufpr.sept.so2.modules.tcc.domain.MembroBancaTcc
 import br.ufpr.sept.so2.modules.tcc.domain.PapelBancaTcc
 import br.ufpr.sept.so2.modules.tcc.domain.Tcc
-import br.ufpr.sept.so2.modules.tcc.domain.TccEstado
 import br.ufpr.sept.so2.shared.infrastructure.Uuids
+import br.ufpr.sept.so2.shared.infrastructure.seed.DemoSeedCatalog
 import org.slf4j.LoggerFactory
 import org.springframework.boot.ApplicationArguments
 import org.springframework.boot.ApplicationRunner
@@ -20,9 +20,14 @@ import org.springframework.context.annotation.Profile
 import org.springframework.core.annotation.Order
 import org.springframework.data.domain.PageRequest
 import org.springframework.stereotype.Component
+import java.math.BigDecimal
 import java.time.LocalDate
 import java.time.OffsetDateTime
 
+/**
+ * TCC do aluno principal SUBMETIDO (aguardando nota da orientadora) e TCC da colega já
+ * avaliado (APROVADO com nota).
+ */
 @Component
 @Profile("dev")
 @Order(21)
@@ -38,32 +43,59 @@ class TccDevDataLoader(
         if (!properties.seed.enabled) {
             return
         }
-        val orientador = usuarioRepository.findByEmail(EMAIL_ORIENTADOR).orElse(null)
-        if (orientador == null) {
-            LOG.warn("Seed de TCC ignorado: orientador de desenvolvimento ausente.")
+        val orientadora = usuarioRepository.findByEmail(DemoSeedCatalog.PROFESSORA_TADS.email).orElse(null)
+        if (orientadora == null) {
+            LOG.warn("Seed de TCC ignorado: orientadora ausente.")
             return
         }
-        val aluno = alunoRepository.findByGrr(GRR_ALUNO).orElse(null)
-        val colega = alunoRepository.findByGrr(GRR_COLEGA).orElse(null)
+        val aluno = alunoRepository.findByGrr(DemoSeedCatalog.ALUNO_PRINCIPAL.grr).orElse(null)
+        val colega = alunoRepository.findByGrr(DemoSeedCatalog.ALUNA_COLEGA.grr).orElse(null)
         if (aluno == null && colega == null) {
-            LOG.warn("Seed de TCC ignorado: cadastro dos alunos de desenvolvimento ausente.")
+            LOG.warn("Seed de TCC ignorado: cadastro dos alunos da demo ausente.")
             return
         }
-        var submetidos = 0
         if (aluno != null) {
-            submetidos += garantirSubmetido(aluno, orientador, TITULO_ALUNO)
+            garantirSubmetido(
+                aluno,
+                orientadora,
+                DemoSeedCatalog.TCC_TITULO_PRINCIPAL,
+                LocalDate.of(2026, 12, 18),
+                LocalDate.of(2026, 12, 4),
+            )
         }
         if (colega != null) {
-            submetidos += garantirSubmetido(colega, orientador, TITULO_COLEGA)
+            val tcc = garantirSubmetido(
+                colega,
+                orientadora,
+                DemoSeedCatalog.TCC_TITULO_COLEGA,
+                LocalDate.of(2026, 11, 12),
+                LocalDate.of(2026, 10, 3),
+            )
+            if (tcc.estado.podeAvaliar()) {
+                tcc.avaliar(
+                    "APROVAR",
+                    BigDecimal("8.5"),
+                    "Trabalho aprovado: boa fundamentação, implementação consistente e defesa clara.",
+                    orientadora.id,
+                    Uuids.v7(),
+                    OffsetDateTime.now(),
+                )
+                tccRepository.save(tcc)
+            }
         }
         LOG.info(
-            "TCCs de desenvolvimento prontos para revisão ({} submetido(s), orientador {}).",
-            submetidos,
-            EMAIL_ORIENTADOR,
+            "TCCs da demo prontos (aluno principal SUBMETIDO; colega APROVADO; orientadora {}).",
+            DemoSeedCatalog.PROFESSORA_TADS.email,
         )
     }
 
-    private fun garantirSubmetido(aluno: Aluno, orientador: Usuario, titulo: String): Int {
+    private fun garantirSubmetido(
+        aluno: Aluno,
+        orientador: Usuario,
+        titulo: String,
+        defesa: LocalDate,
+        entrega: LocalDate,
+    ): Tcc {
         val existente = tccRepository.findByAluno(aluno.id, null, PageRequest.of(0, 1)).content.firstOrNull()
         val tcc = existente ?: tccRepository.save(
             Tcc.abrir(
@@ -71,32 +103,25 @@ class TccDevDataLoader(
                 aluno.id,
                 aluno.idCurso,
                 titulo,
-                LocalDate.of(2026, 11, 12),
-                LocalDate.of(2026, 10, 3),
+                defesa,
+                entrega,
                 OffsetDateTime.now(),
                 listOf(MembroBancaTcc(Uuids.v7(), orientador.id, PapelBancaTcc.ORIENTADOR)),
             ),
         )
         if (!tcc.podeEnviar()) {
-            return if (tcc.estado == TccEstado.SUBMETIDO) 1 else 0
+            return tcc
         }
         val agora = OffsetDateTime.now()
-        val pdf = PDF_DEV
+        val pdf = DemoSeedCatalog.pdfDemo("TCC - ${tcc.titulo}")
         val storageKey = StorageKey.tccVersaoFinal(tcc.id).value
         tcc.enviarVersaoFinal(NOME_ARQUIVO, "application/pdf", pdf, storageKey, agora)
         objectStoragePort.putObject(storageKey, "application/pdf", pdf)
-        tccRepository.save(tcc)
-        return 1
+        return tccRepository.save(tcc)
     }
 
     companion object {
-        private const val GRR_ALUNO = "GRR20240001"
-        private const val GRR_COLEGA = "GRR20240002"
-        private const val EMAIL_ORIENTADOR = "professor.dev@ufpr.br"
-        private const val TITULO_ALUNO = "Plataforma de secretaria acadêmica para o SEPT"
-        private const val TITULO_COLEGA = "Automação de trâmites da secretaria do SEPT"
-        private const val NOME_ARQUIVO = "tcc-dev.pdf"
-        private val PDF_DEV = "%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n".toByteArray()
+        private const val NOME_ARQUIVO = "tcc-versao-final.pdf"
         private val LOG = LoggerFactory.getLogger(TccDevDataLoader::class.java)
     }
 }

@@ -9,6 +9,7 @@ import br.ufpr.sept.so2.modules.iam.domain.Usuario
 import br.ufpr.sept.so2.shared.domain.valueobject.Email
 import br.ufpr.sept.so2.shared.domain.valueobject.Grr
 import br.ufpr.sept.so2.shared.infrastructure.Uuids
+import br.ufpr.sept.so2.shared.infrastructure.seed.DemoSeedCatalog
 import org.slf4j.LoggerFactory
 import org.springframework.boot.ApplicationArguments
 import org.springframework.boot.ApplicationRunner
@@ -37,58 +38,106 @@ class IamDevDataLoader(
         }
         val hash = passwordHasher.hash(senha)
         val agora = OffsetDateTime.now()
-        semear("aluno.dev@ufpr.br", "GRR20240001", hash, true, agora, agora, CatalogoPapeis.aluno, listOf(CatalogoPapeis.ALUNO))
-        semear("novo.dev@ufpr.br", "GRR20240002", hash, false, null, agora, CatalogoPapeis.aluno, listOf(CatalogoPapeis.ALUNO))
+
+        // Funcionários: login por e-mail institucional (sem GRR).
+        val docente = CatalogoPapeis.uniao(CatalogoPapeis.professor, CatalogoPapeis.coordenador)
+        val perfisDocente = listOf(CatalogoPapeis.PROFESSOR, CatalogoPapeis.COORDENADOR)
+        semear(DemoSeedCatalog.PROFESSORA_TADS, null, hash, true, agora, docente, perfisDocente)
+        semear(DemoSeedCatalog.COORDENADOR_GI, null, hash, true, agora, docente, perfisDocente)
         semear(
-            "professor.dev@ufpr.br",
-            "GRR20240003",
+            DemoSeedCatalog.SECRETARIA,
+            null,
             hash,
             true,
             agora,
-            agora,
-            CatalogoPapeis.uniao(CatalogoPapeis.professor, CatalogoPapeis.coordenador),
-            listOf(CatalogoPapeis.PROFESSOR, CatalogoPapeis.COORDENADOR),
+            CatalogoPapeis.secretaria,
+            listOf(CatalogoPapeis.SECRETARIA),
         )
-        semear("caaf.dev@ufpr.br", "GRR20240004", hash, true, agora, agora, CatalogoPapeis.caaf, emptyList())
-        semear("caaf.colegadev@ufpr.br", "GRR20240008", hash, true, agora, agora, CatalogoPapeis.caaf, emptyList())
-        semear("secretaria.dev@ufpr.br", "GRR20240005", hash, true, agora, agora, CatalogoPapeis.secretaria, listOf(CatalogoPapeis.SECRETARIA))
-        semear("egresso.dev@ufpr.br", "GRR20240006", hash, true, agora, agora, CatalogoPapeis.egresso, listOf(CatalogoPapeis.EGRESSO))
-        semear("admin.dev@ufpr.br", "GRR20240007", hash, true, agora, agora, CatalogoPapeis.admin, listOf(CatalogoPapeis.ADMIN))
-        LOG.info(
-            "Usuários de desenvolvimento IAM prontos (aluno.dev / novo.dev / professor.dev / caaf.dev / caaf.colegadev / secretaria.dev / egresso.dev / admin.dev).",
-        )
+        semear(DemoSeedCatalog.ADMIN, null, hash, true, agora, CatalogoPapeis.admin, listOf(CatalogoPapeis.ADMIN))
+        semear(DemoSeedCatalog.CAAF_1, null, hash, true, agora, CatalogoPapeis.caaf, emptyList())
+        semear(DemoSeedCatalog.CAAF_2, null, hash, true, agora, CatalogoPapeis.caaf, emptyList())
+        semear(DemoSeedCatalog.COE, null, hash, true, agora, AUTHORITIES_COE, emptyList())
+
+        // Alunos TADS, GI e egressos: login por e-mail ou GRR.
+        DemoSeedCatalog.TODOS_ALUNOS.forEach { aluno ->
+            val egresso = aluno.situacao == "EGRESSO"
+            semear(
+                aluno.pessoa,
+                aluno.grr,
+                hash,
+                !aluno.primeiroAcesso,
+                agora,
+                if (egresso) CatalogoPapeis.egresso else CatalogoPapeis.aluno,
+                listOf(if (egresso) CatalogoPapeis.EGRESSO else CatalogoPapeis.ALUNO),
+            )
+        }
+        registrarFolhaDeLogin()
+    }
+
+    /** Folha de login da demonstração, uma vez por subida e sem senha no log. */
+    private fun registrarFolhaDeLogin() {
+        val folha = StringBuilder("Folha de login da demo SO2 (senha = IAM_DEV_SEED_PASSWORD):")
+        fun linha(papel: String, pessoa: DemoSeedCatalog.Pessoa, extra: String = "") {
+            folha.append("\n  ").append(papel.padEnd(26)).append(pessoa.email)
+            if (pessoa.grr != null) {
+                folha.append(" / ").append(pessoa.grr)
+            }
+            folha.append("  ").append(pessoa.nome).append(extra)
+        }
+        linha("Professora + Coord. TADS", DemoSeedCatalog.PROFESSORA_TADS, " (orientadora, membro COE)")
+        linha("Coordenador GI", DemoSeedCatalog.COORDENADOR_GI)
+        linha("Secretaria (TADS + GI)", DemoSeedCatalog.SECRETARIA)
+        linha("Admin", DemoSeedCatalog.ADMIN)
+        linha("CAAF", DemoSeedCatalog.CAAF_1)
+        linha("CAAF", DemoSeedCatalog.CAAF_2)
+        linha("COE (internship.review)", DemoSeedCatalog.COE)
+        DemoSeedCatalog.TODOS_ALUNOS.forEach { aluno ->
+            val extra = buildString {
+                append(" [").append(aluno.codigoCurso).append(", ").append(aluno.situacao).append(']')
+                if (aluno.primeiroAcesso) {
+                    append(" PRIMEIRO ACESSO")
+                }
+                if (aluno == DemoSeedCatalog.ALUNO_PRINCIPAL) {
+                    append(" ALUNO PRINCIPAL")
+                }
+            }
+            linha(if (aluno.situacao == "EGRESSO") "Egresso" else "Aluno", aluno.pessoa, extra)
+        }
+        LOG.info(folha.toString())
     }
 
     private fun semear(
-        email: String,
-        grr: String,
+        pessoa: DemoSeedCatalog.Pessoa,
+        grr: String?,
         hash: String,
         senhaAlterada: Boolean,
-        lgpd: OffsetDateTime?,
         agora: OffsetDateTime,
         authorities: List<String>,
         perfis: List<String>,
     ) {
-        val usuario = criarSeAusente(email, grr, hash, senhaAlterada, lgpd, agora, authorities)
+        val lgpd = if (senhaAlterada) agora else null
+        val usuario = criarSeAusente(pessoa, grr, hash, senhaAlterada, lgpd, agora, authorities)
         if (perfis.isNotEmpty()) {
             perfilAcessoPort.garantirVinculo(usuario.id, perfis)
         }
     }
 
     private fun criarSeAusente(
-        email: String,
-        grr: String,
+        pessoa: DemoSeedCatalog.Pessoa,
+        grr: String?,
         hash: String,
         senhaAlterada: Boolean,
         lgpd: OffsetDateTime?,
         agora: OffsetDateTime,
         authorities: List<String>,
     ): Usuario {
+        val email = pessoa.email
         val existente = usuarioRepository.findByEmail(email)
         if (existente.isPresent) {
             val usuario = existente.get()
             val extras = usuario.authorities.filter { it !in authorities }
             val authoritiesMudaram = usuario.substituirAuthorities(authorities, agora)
+            usuario.nome = pessoa.nome
             alinharCredencialDev(usuario, hash, senhaAlterada, agora)
             val salvo = usuarioRepository.save(usuario)
             if (authoritiesMudaram) {
@@ -102,15 +151,14 @@ class IamDevDataLoader(
                     LOG.info("Seed IAM (profile=dev) alinhou authorities de {}.", EmailMascarado.de(email))
                 }
             }
-            LOG.info("Seed IAM (profile=dev) realinhou a senha de desenvolvimento de {}.", EmailMascarado.de(email))
             return salvo
         }
         val usuario = Usuario(
             Uuids.v7(),
-            email.substringBefore('@'),
+            pessoa.nome,
             Email.of(email),
             null,
-            Grr.of(grr),
+            grr?.let { Grr.of(it) },
             hash,
             senhaAlterada,
             lgpd,
@@ -151,5 +199,13 @@ class IamDevDataLoader(
 
     companion object {
         private val LOG = LoggerFactory.getLogger(IamDevDataLoader::class.java)
+
+        /** Membro COE: parecer individual de estágio (`internship.review`), sem perfil de sistema. */
+        private val AUTHORITIES_COE: List<String> = listOf(
+            "dashboard.view_own",
+            "internship.review",
+            "communication.read",
+            CatalogoPapeis.PERFIL,
+        )
     }
 }

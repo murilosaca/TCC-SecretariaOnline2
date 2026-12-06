@@ -21,12 +21,46 @@ export function CommandPalette({ aberto, onFechar }: { aberto: boolean; onFechar
   const [ativo, setAtivo] = useState(0)
 
   const itens = useMemo(() => achatar(resultado), [resultado])
+  const fecharRef = useRef<() => void>(() => undefined)
+  const viaVoltar = useRef(false)
+  const popsIgnorados = useRef(0)
 
   useEffect(() => {
     if (!aberto) {
       return
     }
     inputRef.current?.focus()
+  }, [aberto])
+
+  useEffect(() => {
+    if (!aberto) {
+      return
+    }
+    let cancelado = false
+    const agendado = window.setTimeout(() => {
+      if (!cancelado) {
+        const estado = { ...(window.history.state ?? {}), so2Busca: true }
+        try {
+          window.history.pushState(estado, '')
+        } catch {
+          window.history.pushState(estado, '', window.location.href)
+        }
+      }
+    }, 0)
+    function aoVoltar() {
+      if (popsIgnorados.current > 0) {
+        popsIgnorados.current -= 1
+        return
+      }
+      viaVoltar.current = true
+      fecharRef.current()
+    }
+    window.addEventListener('popstate', aoVoltar)
+    return () => {
+      cancelado = true
+      window.clearTimeout(agendado)
+      window.removeEventListener('popstate', aoVoltar)
+    }
   }, [aberto])
 
   useEffect(() => {
@@ -75,8 +109,16 @@ export function CommandPalette({ aberto, onFechar }: { aberto: boolean; onFechar
   function fechar() {
     setQ('')
     setResultado(null)
+    const peloVoltar = viaVoltar.current
+    viaVoltar.current = false
     onFechar()
+    if (!peloVoltar && window.history.state?.so2Busca) {
+      popsIgnorados.current += 1
+      window.history.back()
+    }
   }
+
+  fecharRef.current = fechar
 
   function ir(item: ItemLista) {
     fechar()
@@ -108,14 +150,18 @@ export function CommandPalette({ aberto, onFechar }: { aberto: boolean; onFechar
   const vazio = termo.length >= 2 && resultado && itens.length === 0 && !carregando
 
   return (
-    <div className="command-palette" role="presentation" onMouseDown={fechar}>
-      <div
-        className="command-panel"
-        role="dialog"
-        aria-label="Busca global"
-        onMouseDown={(event) => event.stopPropagation()}
-        onKeyDown={tecla}
-      >
+    <div
+      className="command-palette"
+      role="presentation"
+      onPointerDown={(event) => {
+        if (event.target !== event.currentTarget) {
+          return
+        }
+        event.preventDefault()
+        fechar()
+      }}
+    >
+      <div className="command-panel" role="dialog" aria-modal="true" aria-label="Busca global" onKeyDown={tecla}>
         <div className="palette-bar">
           <input
             ref={inputRef}

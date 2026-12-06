@@ -191,11 +191,17 @@ export function AppLayout() {
     })
   }, [idsGruposAtivosKey])
 
+  function guardarFoco() {
+    const ativo = document.activeElement
+    focoAnterior.current =
+      ativo instanceof HTMLElement && !ativo.classList.contains('topbar-busca') ? ativo : null
+  }
+
   useEffect(() => {
     function atalho(event: KeyboardEvent) {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
         event.preventDefault()
-        focoAnterior.current = document.activeElement as HTMLElement
+        guardarFoco()
         setPaleta(true)
       }
     }
@@ -204,13 +210,21 @@ export function AppLayout() {
   }, [])
 
   function abrirPaleta() {
-    focoAnterior.current = document.activeElement as HTMLElement
+    guardarFoco()
     setPaleta(true)
   }
 
   function fecharPaleta() {
     setPaleta(false)
-    focoAnterior.current?.focus()
+    const voltar = focoAnterior.current
+    focoAnterior.current = null
+    if (voltar && document.contains(voltar)) {
+      voltar.focus()
+      return
+    }
+    if (document.activeElement instanceof HTMLElement) {
+      document.activeElement.blur()
+    }
   }
 
   function alternarGrupo(id: string) {

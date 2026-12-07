@@ -31,7 +31,7 @@ object ImportacaoKinds {
                     "Bruno Exemplo,bruno.exemplo@ufpr.br,GRR20240098\n"
             else ->
                 "emailProfessor,codigoDisciplina,siglaCurso\n" +
-                    "professor.dev@ufpr.br,DS101,TADS\n"
+                    "marina.costa@ufpr.br,DS101,TADS\n"
         }
 }
 

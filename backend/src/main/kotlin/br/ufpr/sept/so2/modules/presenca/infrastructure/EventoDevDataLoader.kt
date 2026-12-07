@@ -1,13 +1,18 @@
 package br.ufpr.sept.so2.modules.presenca.infrastructure
 
+import br.ufpr.sept.so2.modules.academico.application.ports.CursoRepository
 import br.ufpr.sept.so2.modules.iam.application.ports.PasswordHasher
 import br.ufpr.sept.so2.modules.iam.application.ports.UsuarioRepository
 import br.ufpr.sept.so2.modules.presenca.application.ports.EventoRepository
 import br.ufpr.sept.so2.modules.presenca.application.ports.HostPinPort
+import br.ufpr.sept.so2.modules.presenca.application.ports.PresencaRepository
 import br.ufpr.sept.so2.modules.presenca.domain.AttendanceMode
 import br.ufpr.sept.so2.modules.presenca.domain.Evento
 import br.ufpr.sept.so2.modules.presenca.domain.EventoEstado
+import br.ufpr.sept.so2.modules.presenca.domain.FasePresenca
+import br.ufpr.sept.so2.modules.presenca.domain.Presenca
 import br.ufpr.sept.so2.shared.infrastructure.Uuids
+import br.ufpr.sept.so2.shared.infrastructure.seed.DemoSeedCatalog
 import org.slf4j.LoggerFactory
 import org.springframework.boot.ApplicationArguments
 import org.springframework.boot.ApplicationRunner
@@ -17,13 +22,20 @@ import org.springframework.stereotype.Component
 import java.time.OffsetDateTime
 import java.util.UUID
 
+/**
+ * Eventos da demo (Proof of Stay v4.1): AGENDADO, EM_ANDAMENTO (janela aberta agora),
+ * QR_SINGLE agendado e três CONCLUIDO com presença registrada.
+ * Anfitriã: professora do TADS. O PIN `EVENT_DEV_PIN` vale para os eventos SECRET_SINGLE da demo.
+ */
 @Component
 @Profile("dev")
 @Order(20)
 class EventoDevDataLoader(
     private val properties: EventoProperties,
     private val eventoRepository: EventoRepository,
+    private val presencaRepository: PresencaRepository,
     private val usuarioRepository: UsuarioRepository,
+    private val cursoRepository: CursoRepository,
     private val passwordHasher: PasswordHasher,
     private val hostPinPort: HostPinPort,
 ) : ApplicationRunner {
@@ -33,110 +45,176 @@ class EventoDevDataLoader(
         if (pin.isBlank()) {
             pin = "123456"
         }
-        val anfitriaoId = usuarioRepository.findByEmail(EMAIL_PROFESSOR)
+        val anfitriaoId = usuarioRepository.findByEmail(DemoSeedCatalog.PROFESSORA_TADS.email)
             .map { it.id }
             .orElse(null)
         if (anfitriaoId == null) {
-            LOG.warn("professor.dev ausente; oficina de presença sem anfitrião.")
+            LOG.warn("Professora da demo ausente; eventos de presença sem anfitrião.")
         }
+        val cursoId = cursoRepository.findByCodigo(DemoSeedCatalog.CODIGO_TADS).orElse(null)?.id
         val pinHash = passwordHasher.hash(pin)
         val agora = OffsetDateTime.now()
 
-        val oficina = eventoRepository.findByTitulo(TITULO_SEED)
-            .orElseGet { Evento.seedDev(Uuids.v7(), anfitriaoId, TITULO_SEED, pinHash, agora) }
-        oficina.renovarJanelaDev(pinHash, anfitriaoId, agora)
-        eventoRepository.save(oficina)
-        hostPinPort.guardar(oficina.id, pin)
+        garantir(
+            Def(
+                DemoSeedCatalog.EVENTO_AGENDADO,
+                EventoEstado.AGENDADO,
+                AttendanceMode.SECRET_SINGLE,
+                inicio = diaAs(agora, 1, 19),
+                fim = diaAs(agora, 1, 23),
+            ),
+            anfitriaoId,
+            cursoId,
+            null,
+            agora,
+        )
+        val emAndamento = garantir(
+            Def(
+                DemoSeedCatalog.EVENTO_EM_ANDAMENTO,
+                EventoEstado.EM_ANDAMENTO,
+                AttendanceMode.SECRET_SINGLE,
+                inicio = agora.minusMinutes(30),
+                fim = agora.plusHours(3),
+                entradaInicio = agora.minusMinutes(5),
+                entradaFim = agora.plusHours(2),
+            ),
+            anfitriaoId,
+            cursoId,
+            pinHash,
+            agora,
+        )
+        hostPinPort.guardar(emAndamento.id, pin)
+        garantir(
+            Def(
+                DemoSeedCatalog.EVENTO_QR_SINGLE,
+                EventoEstado.AGENDADO,
+                AttendanceMode.QR_SINGLE,
+                inicio = diaAs(agora, 2, 14),
+                fim = diaAs(agora, 2, 18),
+            ),
+            anfitriaoId,
+            cursoId,
+            null,
+            agora,
+        )
+        val concluidoIa = garantirConcluido(DemoSeedCatalog.EVENTO_CONCLUIDO, 7, anfitriaoId, cursoId, agora)
+        val concluidoGit = garantirConcluido(DemoSeedCatalog.EVENTO_CONCLUIDO_GIT, 14, anfitriaoId, cursoId, agora)
+        val concluidoLgpd = garantirConcluido(DemoSeedCatalog.EVENTO_CONCLUIDO_LGPD, 21, anfitriaoId, cursoId, agora)
 
-        garantirLab(
-            titulo = TITULO_AGENDADO,
-            anfitriaoId = anfitriaoId,
-            estado = EventoEstado.AGENDADO,
-            inicioEm = horarioHoje(agora, 20, 0),
-            fimEm = horarioHoje(agora, 22, 0),
-            pinHash = null,
-            agora = agora,
-        )
-        garantirLab(
-            titulo = TITULO_EM_ANDAMENTO,
-            anfitriaoId = anfitriaoId,
-            estado = EventoEstado.EM_ANDAMENTO,
-            inicioEm = agora.minusMinutes(30),
-            fimEm = agora.plusHours(1),
-            pinHash = pinHash,
-            agora = agora,
-        ).also { hostPinPort.guardar(it.id, pin) }
-        garantirLab(
-            titulo = TITULO_CONCLUIDO,
-            anfitriaoId = anfitriaoId,
-            estado = EventoEstado.CONCLUIDO,
-            inicioEm = horarioHoje(agora, 8, 0),
-            fimEm = horarioHoje(agora, 10, 0),
-            pinHash = pinHash,
-            agora = agora,
-        )
+        registrarPresenca(concluidoIa, DemoSeedCatalog.ALUNO_PRINCIPAL.email)
+        registrarPresenca(concluidoIa, DemoSeedCatalog.ALUNA_COLEGA.email)
+        registrarPresenca(concluidoIa, DemoSeedCatalog.ALUNO_COE.email)
+        registrarPresenca(concluidoGit, DemoSeedCatalog.ALUNO_PRINCIPAL.email)
+        registrarPresenca(concluidoLgpd, DemoSeedCatalog.ALUNA_CAMILA.email)
 
         LOG.info(
-            "Eventos de presença de desenvolvimento prontos (anfitrião professor.dev: " +
-                "oficina + lab AGENDADO/EM_ANDAMENTO/CONCLUIDO).",
+            "Eventos de presença da demo prontos (anfitriã {}: AGENDADO, EM_ANDAMENTO, QR_SINGLE, 3 CONCLUIDO).",
+            DemoSeedCatalog.PROFESSORA_TADS.email,
         )
     }
 
-    private fun garantirLab(
+    private data class Def(
+        val titulo: String,
+        val estado: EventoEstado,
+        val modo: AttendanceMode,
+        val inicio: OffsetDateTime,
+        val fim: OffsetDateTime,
+        val entradaInicio: OffsetDateTime? = null,
+        val entradaFim: OffsetDateTime? = null,
+    )
+
+    private fun garantirConcluido(
         titulo: String,
+        diasAtras: Long,
         anfitriaoId: UUID?,
-        estado: EventoEstado,
-        inicioEm: OffsetDateTime,
-        fimEm: OffsetDateTime,
+        cursoId: UUID?,
+        agora: OffsetDateTime,
+    ): Evento {
+        val dia = diaAs(agora, -diasAtras, 14)
+        return garantir(
+            Def(
+                titulo,
+                EventoEstado.CONCLUIDO,
+                AttendanceMode.SECRET_SINGLE,
+                inicio = dia,
+                fim = dia.plusHours(DemoSeedCatalog.EVENTO_CARGA_HORARIA.toLong()),
+                entradaInicio = dia,
+                entradaFim = dia.plusMinutes(30),
+            ),
+            anfitriaoId,
+            cursoId,
+            null,
+            agora,
+        )
+    }
+
+    private fun garantir(
+        def: Def,
+        anfitriaoId: UUID?,
+        cursoId: UUID?,
         pinHash: String?,
         agora: OffsetDateTime,
     ): Evento {
-        val evento = eventoRepository.findByTitulo(titulo).orElseGet {
+        val evento = eventoRepository.findByTitulo(def.titulo).orElseGet {
             Evento(
                 Uuids.v7(),
                 anfitriaoId,
-                titulo,
-                inicioEm,
-                fimEm,
-                2,
-                AttendanceMode.SECRET_SINGLE,
-                estado,
+                def.titulo,
+                def.inicio,
+                def.fim,
+                DemoSeedCatalog.EVENTO_CARGA_HORARIA,
+                def.modo,
+                def.estado,
                 pinHash,
-                if (estado == EventoEstado.EM_ANDAMENTO) agora.minusMinutes(5) else null,
-                if (estado == EventoEstado.EM_ANDAMENTO) agora.plusMinutes(30) else null,
+                def.entradaInicio,
+                def.entradaFim,
                 null,
                 null,
                 agora,
                 agora,
+                cursoId,
             )
         }
         evento.idAnfitriao = anfitriaoId
-        evento.estado = estado
-        evento.inicioEm = inicioEm
-        evento.fimEm = fimEm
+        evento.idCurso = cursoId
+        evento.estado = def.estado
+        evento.attendanceMode = def.modo
+        evento.inicioEm = def.inicio
+        evento.fimEm = def.fim
         evento.pinHash = pinHash
-        if (estado == EventoEstado.EM_ANDAMENTO) {
-            evento.janelaEntradaInicio = agora.minusMinutes(5)
-            evento.janelaEntradaFim = agora.plusMinutes(30)
-        } else {
-            evento.janelaEntradaInicio = null
-            evento.janelaEntradaFim = null
-        }
+        evento.janelaEntradaInicio = def.entradaInicio
+        evento.janelaEntradaFim = def.entradaFim
         evento.janelaSaidaInicio = null
         evento.janelaSaidaFim = null
         evento.updatedAt = agora
         return eventoRepository.save(evento)
     }
 
+    private fun registrarPresenca(evento: Evento, email: String) {
+        val usuarioId = usuarioRepository.findByEmail(email).orElse(null)?.id ?: return
+        if (presencaRepository.existsByEventoUsuarioFase(evento.id, usuarioId, FasePresenca.ENTRADA)) {
+            return
+        }
+        val instante = (evento.janelaEntradaInicio ?: evento.inicioEm).plusMinutes(7)
+        presencaRepository.save(
+            Presenca(
+                Uuids.v7(),
+                evento.id,
+                usuarioId,
+                FasePresenca.ENTRADA,
+                "demo-device-${usuarioId.toString().take(8)}",
+                instante,
+                instante,
+                instante,
+            ),
+        )
+    }
+
     companion object {
-        const val TITULO_SEED = "Oficina Proof of Stay (dev)"
-        const val TITULO_AGENDADO = "[lab] Evento AGENDADO"
-        const val TITULO_EM_ANDAMENTO = "[lab] Evento EM_ANDAMENTO"
-        const val TITULO_CONCLUIDO = "[lab] Evento CONCLUIDO"
-        const val EMAIL_PROFESSOR = "professor.dev@ufpr.br"
         private val LOG = LoggerFactory.getLogger(EventoDevDataLoader::class.java)
 
-        private fun horarioHoje(agora: OffsetDateTime, hora: Int, minuto: Int): OffsetDateTime =
-            agora.toLocalDate().atTime(hora, minuto).atOffset(agora.offset)
+        /** Hora cheia de `agora` deslocada em `dias` (negativo = passado). */
+        private fun diaAs(agora: OffsetDateTime, dias: Long, hora: Int): OffsetDateTime =
+            agora.toLocalDate().plusDays(dias).atTime(hora, 0).atOffset(agora.offset)
     }
 }

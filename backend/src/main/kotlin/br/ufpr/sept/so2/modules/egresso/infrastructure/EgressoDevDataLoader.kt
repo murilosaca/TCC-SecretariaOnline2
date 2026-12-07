@@ -1,4 +1,4 @@
-package br.ufpr.sept.so2.modules.egresso.infrastructure
+﻿package br.ufpr.sept.so2.modules.egresso.infrastructure
 
 import br.ufpr.sept.so2.modules.arquivos.application.ports.ObjectStoragePort
 import br.ufpr.sept.so2.modules.arquivos.domain.StorageKey
@@ -11,6 +11,7 @@ import br.ufpr.sept.so2.modules.certificados.domain.Certificado
 import br.ufpr.sept.so2.modules.certificados.domain.CertificadoTipo
 import br.ufpr.sept.so2.modules.iam.infrastructure.IamProperties
 import br.ufpr.sept.so2.shared.infrastructure.Uuids
+import br.ufpr.sept.so2.shared.infrastructure.seed.DemoSeedCatalog
 import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.boot.ApplicationArguments
@@ -25,8 +26,8 @@ import java.util.HexFormat
 import java.util.UUID
 
 /**
- * Emissão original do certificado de desenvolvimento. A reemissão do portal não passa por aqui:
- * ela só gera URL pré-assinada do artefato já gravado (mesmo hash/assinatura).
+ * Emissão original de um certificado de evento para cada egresso da demo. A reemissão do portal
+ * não passa por aqui: ela só gera URL pré-assinada do artefato já gravado (mesmo hash/assinatura).
  */
 @Component
 @Profile("dev")
@@ -46,26 +47,27 @@ class EgressoDevDataLoader(
         if (!properties.seed.enabled) {
             return
         }
-        val aluno = alunoRepository.findByGrr(GRR).orElse(null)
-        if (aluno == null) {
-            LOG.warn("Seed de certificado do egresso ignorado: cadastro acadêmico ausente.")
-            return
+        CERTIFICADOS.forEach { item ->
+            val aluno = alunoRepository.findByGrr(item.egresso.grr).orElse(null)
+            if (aluno == null) {
+                LOG.warn("Seed de certificado do egresso ignorado: cadastro acadêmico ausente.")
+                return@forEach
+            }
+            val jaExiste = certificadoRepository
+                .findByAluno(aluno.id, PageRequest.of(0, 20))
+                .content
+                .any { it.titulo == item.titulo }
+            if (!jaExiste) {
+                emitir(aluno.id, nome(aluno.nomeSocial, aluno.nome), item.titulo, item.cargaHoraria)
+                LOG.info("Certificado da demo emitido para o egresso {}.", item.egresso.email)
+            }
         }
-        val jaExiste = certificadoRepository
-            .findByAluno(aluno.id, PageRequest.of(0, 20))
-            .content
-            .any { it.titulo == TITULO }
-        if (jaExiste) {
-            return
-        }
-        emitir(aluno.id, nome(aluno.nomeSocial, aluno.nome))
-        LOG.info("Certificado de desenvolvimento do egresso pronto.")
     }
 
-    private fun emitir(alunoId: UUID, nome: String) {
+    private fun emitir(alunoId: UUID, nome: String, titulo: String, cargaHoraria: Int) {
         val agora = OffsetDateTime.now()
         val id = Uuids.v7()
-        val dados = Dados(nome, TITULO, CARGA, agora, null)
+        val dados = Dados(nome, titulo, cargaHoraria, agora, null)
         val canonico = renderer.render(dados, null)
         val hashBytes = MessageDigest.getInstance("SHA-256").digest(canonico)
         val hashHex = HEX.formatHex(hashBytes)
@@ -81,8 +83,8 @@ class EgressoDevDataLoader(
                 null,
                 null,
                 CertificadoTipo.EVENTO,
-                TITULO,
-                CARGA,
+                titulo,
+                cargaHoraria,
                 nome,
                 hashHex,
                 assinatura,
@@ -94,10 +96,17 @@ class EgressoDevDataLoader(
         )
     }
 
+    private data class CertificadoEgresso(
+        val egresso: DemoSeedCatalog.AlunoDemo,
+        val titulo: String,
+        val cargaHoraria: Int,
+    )
+
     companion object {
-        private const val GRR = "GRR20240006"
-        private const val TITULO = "Seminário de extensão SEPT"
-        private const val CARGA = 8
+        private val CERTIFICADOS = listOf(
+            CertificadoEgresso(DemoSeedCatalog.EGRESSA_1, "Seminário de Extensão SEPT: Inovação em Sistemas", 8),
+            CertificadoEgresso(DemoSeedCatalog.EGRESSO_2, "Semana Acadêmica de Informática da UFPR", 12),
+        )
         private val HEX = HexFormat.of()
         private val LOG = LoggerFactory.getLogger(EgressoDevDataLoader::class.java)
 
@@ -106,7 +115,7 @@ class EgressoDevDataLoader(
             if (social.isNotEmpty()) {
                 return social
             }
-            return nome.trim().ifEmpty { "Egresso Dev" }
+            return nome.trim().ifEmpty { "Egresso" }
         }
     }
 }

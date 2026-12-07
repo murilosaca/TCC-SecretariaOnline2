@@ -2,7 +2,6 @@ package br.ufpr.sept.so2.modules.estagio.infrastructure
 
 import br.ufpr.sept.so2.modules.academico.application.ports.AlunoRepository
 import br.ufpr.sept.so2.modules.academico.application.ports.CursoRepository
-import br.ufpr.sept.so2.modules.academico.infrastructure.AcademicoDevDataLoader
 import br.ufpr.sept.so2.modules.estagio.application.ports.CoeMembroPort
 import br.ufpr.sept.so2.modules.estagio.application.ports.EstagioRepository
 import br.ufpr.sept.so2.modules.estagio.domain.DocumentoEstagio
@@ -11,6 +10,7 @@ import br.ufpr.sept.so2.modules.estagio.domain.TipoDocumentoEstagio
 import br.ufpr.sept.so2.modules.iam.application.ports.UsuarioRepository
 import br.ufpr.sept.so2.modules.iam.infrastructure.IamProperties
 import br.ufpr.sept.so2.shared.infrastructure.Uuids
+import br.ufpr.sept.so2.shared.infrastructure.seed.DemoSeedCatalog
 import org.slf4j.LoggerFactory
 import org.springframework.boot.ApplicationArguments
 import org.springframework.boot.ApplicationRunner
@@ -20,6 +20,10 @@ import org.springframework.stereotype.Component
 import java.time.LocalDate
 import java.time.OffsetDateTime
 
+/**
+ * Pool COE do TADS: membros (professora + membro COE dedicado) e um estágio ABERTO sem orientador
+ * de OUTRO aluno (o aluno principal já tem estágio orientado em `EstagioDevDataLoader`).
+ */
 @Component
 @Profile("dev")
 @Order(25)
@@ -36,23 +40,23 @@ class CoeDevDataLoader(
         if (!properties.seed.enabled) {
             return
         }
-        val curso = cursoRepository.findByCodigo(AcademicoDevDataLoader.CODIGO_TADS).orElse(null)
+        val curso = cursoRepository.findByCodigo(DemoSeedCatalog.CODIGO_TADS).orElse(null)
         if (curso == null) {
             LOG.warn("Seed COE ignorado: curso TADS ausente.")
             return
         }
-        listOf(EMAIL_PROFESSOR, EMAIL_COE).forEach { email ->
+        listOf(DemoSeedCatalog.PROFESSORA_TADS.email, DemoSeedCatalog.COE.email).forEach { email ->
             usuarioRepository.findByEmail(email).ifPresent { usuario ->
                 coeMembroPort.adicionarSeAusente(curso.id, usuario.id)
             }
         }
-        if (estagioRepository.existsSemOrientador(curso.id)) {
-            LOG.info("Pool COE de desenvolvimento pronto (TADS, professor.dev membro).")
+        val aluno = alunoRepository.findByGrr(DemoSeedCatalog.ALUNO_COE.grr).orElse(null)
+        if (aluno == null) {
+            LOG.warn("Seed do pool COE sem estágio: aluno do pool ausente.")
             return
         }
-        val aluno = alunoRepository.findByGrr(GRR_ALUNO).orElse(null)
-        if (aluno == null) {
-            LOG.warn("Seed do pool COE sem estágio: aluno de desenvolvimento ausente.")
+        if (estagioRepository.existsByAluno(aluno.id)) {
+            LOG.info("Pool COE da demo pronto (TADS, estágio de {} já existe).", DemoSeedCatalog.ALUNO_COE.nome)
             return
         }
         val agora = OffsetDateTime.now()
@@ -62,10 +66,10 @@ class CoeDevDataLoader(
                 aluno.id,
                 aluno.idCurso,
                 null,
-                EMPRESA,
-                SUPERVISOR,
-                LocalDate.of(2026, 4, 1),
-                LocalDate.of(2026, 12, 15),
+                DemoSeedCatalog.EMPRESA_ESTAGIO_COE,
+                DemoSeedCatalog.SUPERVISOR_ESTAGIO_COE,
+                LocalDate.of(2026, 8, 17),
+                LocalDate.of(2027, 2, 12),
                 agora,
                 listOf(
                     DocumentoEstagio.pendente(Uuids.v7(), TipoDocumentoEstagio.TCE),
@@ -73,15 +77,10 @@ class CoeDevDataLoader(
                 ),
             ),
         )
-        LOG.info("Pool COE de desenvolvimento pronto (TADS, estágio sem orientador).")
+        LOG.info("Pool COE da demo pronto (TADS, estágio sem orientador para {}).", DemoSeedCatalog.ALUNO_COE.nome)
     }
 
     companion object {
-        private const val EMAIL_PROFESSOR = "professor.dev@ufpr.br"
-        private const val EMAIL_COE = "coe.dev@ufpr.br"
-        private const val GRR_ALUNO = "GRR20240001"
-        private const val EMPRESA = "Pool COE SEPT"
-        private const val SUPERVISOR = "Ana Supervisora"
         private val LOG = LoggerFactory.getLogger(CoeDevDataLoader::class.java)
     }
 }

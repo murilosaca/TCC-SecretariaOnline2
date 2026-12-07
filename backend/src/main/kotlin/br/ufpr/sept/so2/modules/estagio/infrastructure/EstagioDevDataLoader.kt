@@ -1,22 +1,31 @@
 package br.ufpr.sept.so2.modules.estagio.infrastructure
 
 import br.ufpr.sept.so2.modules.academico.application.ports.AlunoRepository
+import br.ufpr.sept.so2.modules.arquivos.application.ports.ObjectStoragePort
+import br.ufpr.sept.so2.modules.arquivos.domain.StorageKey
 import br.ufpr.sept.so2.modules.estagio.application.ports.EstagioRepository
 import br.ufpr.sept.so2.modules.estagio.domain.DocumentoEstagio
+import br.ufpr.sept.so2.modules.estagio.domain.EstadoDocumentoEstagio
 import br.ufpr.sept.so2.modules.estagio.domain.Estagio
 import br.ufpr.sept.so2.modules.estagio.domain.TipoDocumentoEstagio
 import br.ufpr.sept.so2.modules.iam.application.ports.UsuarioRepository
 import br.ufpr.sept.so2.modules.iam.infrastructure.IamProperties
 import br.ufpr.sept.so2.shared.infrastructure.Uuids
+import br.ufpr.sept.so2.shared.infrastructure.seed.DemoSeedCatalog
 import org.slf4j.LoggerFactory
 import org.springframework.boot.ApplicationArguments
 import org.springframework.boot.ApplicationRunner
 import org.springframework.context.annotation.Profile
 import org.springframework.core.annotation.Order
+import org.springframework.data.domain.PageRequest
 import org.springframework.stereotype.Component
 import java.time.LocalDate
 import java.time.OffsetDateTime
 
+/**
+ * Estágio do aluno principal: orientada pela professora do TADS, TCE já enviado (aguardando parecer)
+ * e RELATORIO_FINAL ainda PENDENTE. O pool COE (estágio sem orientador) é do `CoeDevDataLoader`.
+ */
 @Component
 @Profile("dev")
 @Order(20)
@@ -25,51 +34,54 @@ class EstagioDevDataLoader(
     private val alunoRepository: AlunoRepository,
     private val usuarioRepository: UsuarioRepository,
     private val estagioRepository: EstagioRepository,
+    private val objectStoragePort: ObjectStoragePort,
 ) : ApplicationRunner {
 
     override fun run(args: ApplicationArguments) {
         if (!properties.seed.enabled) {
             return
         }
-        val aluno = alunoRepository.findByGrr(GRR_ALUNO).orElse(null)
+        val aluno = alunoRepository.findByGrr(DemoSeedCatalog.ALUNO_PRINCIPAL.grr).orElse(null)
         if (aluno == null) {
-            LOG.warn("Seed de estágio ignorado: cadastro do aluno de desenvolvimento ausente.")
+            LOG.warn("Seed de estágio ignorado: cadastro do aluno principal ausente.")
             return
         }
-        val orientador = usuarioRepository.findByEmail(EMAIL_ORIENTADOR).orElse(null)
+        val orientador = usuarioRepository.findByEmail(DemoSeedCatalog.PROFESSORA_TADS.email).orElse(null)
         if (orientador == null) {
-            LOG.warn("Seed de estágio ignorado: orientador de desenvolvimento ausente.")
-            return
-        }
-        if (estagioRepository.existsByAluno(aluno.id)) {
+            LOG.warn("Seed de estágio ignorado: orientadora ausente.")
             return
         }
         val agora = OffsetDateTime.now()
-        estagioRepository.save(
-            Estagio.abrir(
-                Uuids.v7(),
-                aluno.id,
-                aluno.idCurso,
-                orientador.id,
-                EMPRESA,
-                SUPERVISOR,
-                LocalDate.of(2026, 3, 2),
-                LocalDate.of(2026, 11, 30),
-                agora,
-                listOf(
-                    DocumentoEstagio.pendente(Uuids.v7(), TipoDocumentoEstagio.TCE),
-                    DocumentoEstagio.pendente(Uuids.v7(), TipoDocumentoEstagio.RELATORIO_FINAL),
+        val estagio = estagioRepository.findByAluno(aluno.id, null, PageRequest.of(0, 1)).content.firstOrNull()
+            ?: estagioRepository.save(
+                Estagio.abrir(
+                    Uuids.v7(),
+                    aluno.id,
+                    aluno.idCurso,
+                    orientador.id,
+                    DemoSeedCatalog.EMPRESA_ESTAGIO_PRINCIPAL,
+                    DemoSeedCatalog.SUPERVISOR_ESTAGIO_PRINCIPAL,
+                    LocalDate.of(2026, 3, 2),
+                    LocalDate.of(2026, 11, 30),
+                    agora,
+                    listOf(
+                        DocumentoEstagio.pendente(Uuids.v7(), TipoDocumentoEstagio.TCE),
+                        DocumentoEstagio.pendente(Uuids.v7(), TipoDocumentoEstagio.RELATORIO_FINAL),
+                    ),
                 ),
-            ),
-        )
-        LOG.info("Estágio de desenvolvimento pronto (TADS, empresa fictícia, documentos pendentes de envio).")
+            )
+        val tce = estagio.documentos.firstOrNull { it.tipo == TipoDocumentoEstagio.TCE }
+        if (tce != null && tce.estado == EstadoDocumentoEstagio.PENDENTE) {
+            val key = StorageKey.estagioDocumento(estagio.id, tce.id).value
+            val pdf = DemoSeedCatalog.pdfDemo("Termo de Compromisso de Estagio - ${aluno.grr.value}")
+            estagio.enviarDocumento(TipoDocumentoEstagio.TCE, "tce-assinado.pdf", "application/pdf", pdf, key, agora)
+            objectStoragePort.putObject(key, "application/pdf", pdf)
+            estagioRepository.save(estagio)
+        }
+        LOG.info("Estágio da demo pronto (aluno principal, TCE enviado, RELATORIO_FINAL pendente).")
     }
 
     companion object {
-        private const val GRR_ALUNO = "GRR20240001"
-        private const val EMAIL_ORIENTADOR = "professor.dev@ufpr.br"
-        private const val EMPRESA = "Empresa Fictícia SEPT"
-        private const val SUPERVISOR = "Carla Supervisora"
         private val LOG = LoggerFactory.getLogger(EstagioDevDataLoader::class.java)
     }
 }

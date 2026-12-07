@@ -25,5 +25,26 @@ export function destinoPosLogin(
   if (rotaExclusivaAluno(path) && home.startsWith('/egresso')) {
     return home
   }
+  if (!caminhoCobertoPelaSessao(from, links)) {
+    return home
+  }
   return from
+}
+
+/** A rota de retorno só vale se algum `_link` da sessão nova for ela ou um ancestral. */
+function caminhoCobertoPelaSessao(from: string, links?: HateoasLinks | null): boolean {
+  if (!links) {
+    return false
+  }
+  const path = from.split('?')[0]
+  return Object.values(links).some((href) => {
+    if (!href?.startsWith('/')) {
+      return false
+    }
+    const linkPath = href.split('?')[0]
+    if (!linkPath || linkPath === '/') {
+      return false
+    }
+    return path === linkPath || path.startsWith(`${linkPath}/`)
+  })
 }

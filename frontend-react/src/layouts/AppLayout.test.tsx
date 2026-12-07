@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, act } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
@@ -21,10 +22,13 @@ vi.mock('../auth/AuthContext', () => ({
 function renderNav(links: HateoasLinks, mustChangePassword = false, initialPath = '/') {
   auth.links = links
   auth.mustChangePassword = mustChangePassword
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return render(
-    <MemoryRouter initialEntries={[initialPath]}>
-      <AppLayout />
-    </MemoryRouter>,
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={[initialPath]}>
+        <AppLayout />
+      </MemoryRouter>
+    </QueryClientProvider>,
   )
 }
 

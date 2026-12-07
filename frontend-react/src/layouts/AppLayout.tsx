@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { CommandPalette } from '../components/CommandPalette'
@@ -143,6 +144,7 @@ function pontuacaoHref(href: string, pathname: string, search: string): number {
 
 export function AppLayout() {
   const { mustChangePassword, logout, status, links } = useAuth()
+  const queryClient = useQueryClient()
   const actions = useActions(links)
   const location = useLocation()
   const home = actions.href('egresso-inicio') ?? actions.href('inicio') ?? '/inicio'
@@ -322,7 +324,14 @@ export function AppLayout() {
 
         {status === 'authenticated' && (
           <div className="app-sidebar-foot">
-            <button type="button" className="ghost light" onClick={() => void logout()}>
+            <button
+              type="button"
+              className="ghost light"
+              onClick={() => {
+                queryClient.clear()
+                void logout()
+              }}
+            >
               Sair
             </button>
           </div>

@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
 import { ApiError } from '../../api/client'
 import { Usuarios } from './Usuarios'
@@ -10,6 +11,7 @@ const resetSenha = vi.fn()
 vi.mock('../../api/admin', () => ({
   adminApi: {
     listarUsuarios: (...args: unknown[]) => listarUsuarios(...args),
+    obterUsuario: vi.fn(),
     criarUsuario: vi.fn(),
     atualizarUsuario: vi.fn(),
     desativarUsuario: vi.fn(),
@@ -24,7 +26,9 @@ function renderPage() {
   })
   return render(
     <QueryClientProvider client={client}>
-      <Usuarios />
+      <MemoryRouter>
+        <Usuarios />
+      </MemoryRouter>
     </QueryClientProvider>,
   )
 }

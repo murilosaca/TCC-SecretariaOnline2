@@ -64,6 +64,7 @@ import { Jobs } from './pages/admin/Jobs'
 import { Perfis } from './pages/admin/Perfis'
 import { TiposSolicitacao } from './pages/admin/TiposSolicitacao'
 import { TemplatesComunicacao } from './pages/admin/TemplatesComunicacao'
+import { UsuarioFormulario } from './pages/admin/UsuarioFormulario'
 import { Usuarios } from './pages/admin/Usuarios'
 import { Comunicacao } from './pages/comunicacao/Comunicacao'
 import { PublicarComunicado } from './pages/comunicacao/PublicarComunicado'
@@ -143,6 +144,8 @@ export default function App() {
           <Route path="secretaria/autorizacoes-imagem" element={<AutorizacoesImagem />} />
           <Route path="secretaria/importacoes" element={<Importacoes />} />
           <Route path="secretaria/exportacoes" element={<Exportacoes />} />
+          <Route path="admin/usuarios/nova" element={<UsuarioFormulario />} />
+          <Route path="admin/usuarios/:id" element={<UsuarioFormulario />} />
           <Route path="admin/usuarios" element={<Usuarios />} />
           <Route path="admin/audit-log" element={<AuditLog />} />
           <Route path="admin/jobs" element={<Jobs />} />

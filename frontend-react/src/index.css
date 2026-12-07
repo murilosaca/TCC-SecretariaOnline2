@@ -609,6 +609,53 @@ td.actions > * + * {
   margin-inline-start: 0.4rem;
 }
 
+.actions-stack {
+  display: grid;
+  gap: 0.35rem;
+  justify-items: stretch;
+  min-width: 13.5rem;
+}
+
+.actions-stack-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.35rem;
+  align-items: stretch;
+}
+
+.actions-stack-row:empty {
+  display: none;
+}
+
+.actions-stack-row:not(:has(> :nth-child(2))) {
+  grid-template-columns: 1fr;
+}
+
+.actions-stack-row > a,
+.actions-stack-row > button,
+.actions-stack-row > .actions-stack-cell {
+  width: 100%;
+  margin: 0;
+  min-width: 0;
+}
+
+.actions-stack-row > a,
+.actions-stack-row > button,
+.actions-stack-cell > button {
+  justify-content: center;
+  white-space: nowrap;
+}
+
+.actions-stack-cell {
+  display: flex;
+  min-width: 0;
+}
+
+.actions-stack-cell > button {
+  width: 100%;
+  margin: 0;
+}
+
 .col-acoes {
   text-align: center;
   vertical-align: middle;

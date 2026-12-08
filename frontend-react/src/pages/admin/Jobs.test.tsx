@@ -43,8 +43,9 @@ describe('Jobs', () => {
         <Jobs />
       </QueryClientProvider>,
     )
-    expect(await screen.findByText('e1')).toBeTruthy()
-    expect(screen.getByText('e2')).toBeTruthy()
+    expect(await screen.findAllByText('Solicitação criada')).toHaveLength(2)
+    expect(screen.getByText('id: 1')).toBeTruthy()
+    expect(screen.getByText('id: 2')).toBeTruthy()
     expect(screen.getAllByRole('button', { name: 'Reentregar' })).toHaveLength(1)
   })
 })

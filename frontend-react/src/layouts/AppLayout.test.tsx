@@ -266,7 +266,7 @@ describe('AppLayout', () => {
     expect(screen.queryByText('Revisão de TCCs')).toBeNull()
   })
 
-  it('nav do membro CAAF mostra Pool CAAF e Revisão CAAF em Formativas', () => {
+  it('nav do membro CAAF mostra Atribuição de formativas e Revisão CAAF em Formativas', () => {
     renderNav({
       inicio: '/inicio',
       'revisao-caaf': '/formativas?to=me',
@@ -276,7 +276,7 @@ describe('AppLayout', () => {
     expect(screen.queryByRole('button', { name: 'Trabalho' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Estágios' })).toBeNull()
     expandir('Formativas')
-    expect(screen.getByText('Pool CAAF')).toBeTruthy()
+    expect(screen.getByText('Atribuição de formativas')).toBeTruthy()
     expect(screen.getByText('Revisão CAAF')).toBeTruthy()
     expect(screen.queryByText('Atribuição de estágios')).toBeNull()
   })

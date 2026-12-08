@@ -9,6 +9,7 @@ vi.mock('../../api/templates', () => ({
       Promise.resolve({
         content: [{ id: 't1', nome: 'aproveitamento.deferido', assunto: 'Deferido' }],
         page: { number: 0, size: 20, totalElements: 1, totalPages: 1 },
+        _links: { criar: '/admin/templates-comunicacao' },
       }),
     buscar: () =>
       Promise.resolve({

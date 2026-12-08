@@ -19,7 +19,7 @@ const DRILL_PAGE = 20
 const QUICK_TILES = [
   { rel: 'configurar-curso', label: 'Configurar curso' },
   { rel: 'deliberar', label: 'Deliberar' },
-  { rel: 'comissoes-caaf', label: 'Pool CAAF' },
+  { rel: 'comissoes-caaf', label: 'Atribuição de formativas' },
   { rel: 'tccs-revisao', label: 'Revisão de TCCs' },
   { rel: 'tccs-secretaria', label: 'Cadastro de TCCs' },
   { rel: 'tipos-solicitacao', label: 'Tipos de Solicitação' },

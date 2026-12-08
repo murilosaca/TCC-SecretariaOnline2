@@ -15,6 +15,16 @@ export const tiposSolicitacaoApi = {
     formSchema: string
     workflowJson: string
   }) => api.post<TipoEditor>('/admin/tipos-solicitacao', body),
+  salvarRascunho: (
+    id: string,
+    body: {
+      nome?: string
+      descricao?: string
+      prazoDias?: number
+      formSchema: string
+      workflowJson: string
+    },
+  ) => api.patch<TipoEditor>(`/admin/tipos-solicitacao/${id}`, body),
   publicar: (id: string, formSchema: string, workflowJson: string) =>
     api.post<TipoEditor>(`/admin/tipos-solicitacao/${id}/publicar`, { formSchema, workflowJson }),
   excluir: (path: string) => api.delete(path),

@@ -1,4 +1,4 @@
-import { FormEvent, useMemo, useState } from 'react'
+import { FormEvent, useEffect, useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { academicoApi } from '../../api/academico'
 import { ApiError } from '../../api/client'
@@ -23,6 +23,8 @@ export function Diplomas() {
   const [folha, setFolha] = useState('')
   const [turma, setTurma] = useState('')
   const [erro, setErro] = useState<string | null>(null)
+  const [info, setInfo] = useState<string | null>(null)
+  const [confirmarAberto, setConfirmarAberto] = useState(false)
   const [entregaId, setEntregaId] = useState<string | null>(null)
   const [metodo, setMetodo] = useState<(typeof METODOS)[number]['value']>('PRESENCIAL')
   const [dataEntrega, setDataEntrega] = useState(() => new Date().toISOString().slice(0, 10))
@@ -60,17 +62,25 @@ export function Diplomas() {
         folha,
         turma: turma.trim() || null,
       }),
-    onSuccess: () => {
+    onSuccess: (criados) => {
+      const qtd = criados.length
       setErro(null)
+      setConfirmarAberto(false)
       setSelecionados(new Set())
       setPasso(1)
       setLivro('')
       setFolha('')
       setTurma('')
       setDataColacao('')
+      setInfo(
+        qtd === 1
+          ? 'Colação registrada para 1 aluno. O diploma aparece em Entrega física pendente.'
+          : `Colação registrada para ${qtd} alunos. Os diplomas aparecem em Entrega física pendente.`,
+      )
       queryClient.invalidateQueries({ queryKey: ['diplomas'] })
     },
     onError: (falha) => {
+      setConfirmarAberto(false)
       setErro(falha instanceof ApiError ? falha.message : 'Falha ao confirmar a colação.')
     },
   })
@@ -84,6 +94,7 @@ export function Diplomas() {
     onSuccess: () => {
       setEntregaId(null)
       setErro(null)
+      setInfo('Entrega registrada. O aluno passa a constar como egresso.')
       queryClient.invalidateQueries({ queryKey: ['diplomas'] })
     },
     onError: (falha) => {
@@ -95,6 +106,7 @@ export function Diplomas() {
     mutationFn: ({ id, file }: { id: string; file: File }) => diplomasApi.uploadPdf(id, file),
     onSuccess: () => {
       setErro(null)
+      setInfo('PDF do diploma anexado.')
       queryClient.invalidateQueries({ queryKey: ['diplomas'] })
     },
     onError: (falha) => {
@@ -105,24 +117,32 @@ export function Diplomas() {
   const itens = elegiveis.data?.content ?? []
   const elegiveisCount = useMemo(() => itens.filter((item) => item.elegivel).length, [itens])
   const mensagemEscopo = detalheForbidden(elegiveis.error) ?? detalheForbidden(pendentes.error)
+  const diplomaEntrega = pendentes.data?.content.find((item) => item.id === entregaId) ?? null
+
+  useEffect(() => {
+    if (!entregaId && !confirmarAberto) return
+    function fechar(event: KeyboardEvent) {
+      if (event.key !== 'Escape') return
+      if (confirmarAberto) setConfirmarAberto(false)
+      else setEntregaId(null)
+    }
+    window.addEventListener('keydown', fechar)
+    return () => window.removeEventListener('keydown', fechar)
+  }, [entregaId, confirmarAberto])
 
   function toggle(item: ElegivelColacao) {
-    if (!item.elegivel) {
-      return
-    }
+    if (!item.elegivel) return
     setSelecionados((atual) => {
       const next = new Set(atual)
-      if (next.has(item.alunoId)) {
-        next.delete(item.alunoId)
-      } else {
-        next.add(item.alunoId)
-      }
+      if (next.has(item.alunoId)) next.delete(item.alunoId)
+      else next.add(item.alunoId)
       return next
     })
   }
 
   function avancarPasso2() {
     setErro(null)
+    setInfo(null)
     if (selecionados.size === 0) {
       setErro('Selecione ao menos um aluno elegível.')
       return
@@ -141,84 +161,100 @@ export function Diplomas() {
       setErro('Preencha data da cerimônia, livro e folha.')
       return
     }
-    confirmar.mutate()
+    setConfirmarAberto(true)
   }
 
   function onEntregar(event: FormEvent) {
     event.preventDefault()
-    if (!entregaId) {
-      return
-    }
+    if (!entregaId) return
     entregar.mutate()
   }
 
   return (
-    <section className="page wizard">
+    <section className="page wizard" aria-labelledby="diplomas-titulo">
       <header className="page-head">
-        <div>
-          <h1>Diplomas e colação</h1>
-          <p className="muted">Wizard de colação em lote e confirmação de entrega física (F5.11).</p>
+        <div className="page-head-lead">
+          <h1 id="diplomas-titulo">Diplomas e colação</h1>
+          <p className="muted">
+            Registre a colação de grau em lote e, depois, a entrega física do diploma. Com a
+            entrega, o aluno passa ao perfil de egresso.
+          </p>
         </div>
       </header>
 
+      {info && (
+        <div className="banner info" role="status">
+          {info}
+        </div>
+      )}
       {mensagemEscopo && (
         <div className="banner danger" role="alert">
           {mensagemEscopo}
         </div>
       )}
-
       {erro && (
         <div className="banner danger" role="alert">
           {erro}
         </div>
       )}
 
-      <section className="panel" aria-labelledby="filtros-colacao">
-        <h2 id="filtros-colacao">Curso e período</h2>
-        <div className="form-grid">
-          <label>
-            Curso
-            <select
-              value={cursoId}
-              onChange={(event) => {
-                setCursoId(event.target.value)
-                setSelecionados(new Set())
-                setPasso(1)
-              }}
-            >
-              <option value="">Selecione…</option>
-              {(cursos.data?.content ?? []).map((curso) => (
-                <option key={curso.id} value={curso.id}>
-                  {curso.sigla} — {curso.nome}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Período letivo
-            <select
-              value={periodoId}
-              onChange={(event) => {
-                setPeriodoId(event.target.value)
-                setSelecionados(new Set())
-                setPasso(1)
-              }}
-            >
-              <option value="">Selecione…</option>
-              {(periodos.data?.content ?? []).map((periodo) => (
-                <option key={periodo.id} value={periodo.id}>
-                  {periodo.ano}/{periodo.semestre}
-                </option>
-              ))}
-            </select>
-          </label>
-        </div>
-        {(cursos.isError || periodos.isError) && (
-          <p className="field-error" role="alert">
-            Não foi possível carregar cursos ou períodos.
-          </p>
-        )}
-      </section>
+      <form className="filter-bar" aria-labelledby="filtros-colacao" onSubmit={(e) => e.preventDefault()}>
+        <h2 id="filtros-colacao" className="sr-only">
+          Curso e período
+        </h2>
+        <label htmlFor="diploma-curso">
+          Curso
+          <select
+            id="diploma-curso"
+            value={cursoId}
+            onChange={(event) => {
+              setCursoId(event.target.value)
+              setSelecionados(new Set())
+              setPasso(1)
+              setErro(null)
+              setInfo(null)
+            }}
+          >
+            <option value="">Selecione…</option>
+            {(cursos.data?.content ?? []).map((curso) => (
+              <option key={curso.id} value={curso.id}>
+                {curso.sigla} — {curso.nome}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label htmlFor="diploma-periodo">
+          Período letivo
+          <select
+            id="diploma-periodo"
+            value={periodoId}
+            onChange={(event) => {
+              setPeriodoId(event.target.value)
+              setSelecionados(new Set())
+              setPasso(1)
+              setErro(null)
+              setInfo(null)
+            }}
+          >
+            <option value="">Selecione…</option>
+            {(periodos.data?.content ?? []).map((periodo) => (
+              <option key={periodo.id} value={periodo.id}>
+                {periodo.ano}/{periodo.semestre}
+              </option>
+            ))}
+          </select>
+        </label>
+      </form>
+      {(cursos.isError || periodos.isError) && (
+        <p className="field-error" role="alert">
+          Não foi possível carregar cursos ou períodos.
+        </p>
+      )}
+      {!cursoId && (
+        <p className="empty" role="status">
+          Escolha um curso para ver a colação e as entregas pendentes.
+        </p>
+      )}
 
       {cursoId && periodoId && !mensagemEscopo && (
         <>
@@ -234,7 +270,14 @@ export function Diplomas() {
           {passo === 1 && (
             <section className="panel" aria-labelledby="elegiveis-titulo">
               <h2 id="elegiveis-titulo">Elegíveis ({elegiveisCount})</h2>
-              {elegiveis.isLoading && <p className="muted">Carregando alunos…</p>}
+              <p className="muted">
+                Só entram alunos aptos à colação. Os demais mostram o motivo do bloqueio.
+              </p>
+              {elegiveis.isLoading && (
+                <p className="muted" aria-busy="true">
+                  Carregando alunos…
+                </p>
+              )}
               {elegiveis.isError && (
                 <div className="banner danger" role="alert">
                   Não foi possível carregar a elegibilidade.{' '}
@@ -252,7 +295,9 @@ export function Diplomas() {
                 <table>
                   <thead>
                     <tr>
-                      <th scope="col">Selecionar</th>
+                      <th scope="col">
+                        <span className="sr-only">Selecionar</span>
+                      </th>
                       <th scope="col">Nome</th>
                       <th scope="col">GRR</th>
                       <th scope="col">Situação</th>
@@ -260,7 +305,7 @@ export function Diplomas() {
                   </thead>
                   <tbody>
                     {itens.map((item) => (
-                      <tr key={item.alunoId}>
+                      <tr key={item.alunoId} className={item.elegivel ? undefined : 'muted-row'}>
                         <td>
                           <input
                             type="checkbox"
@@ -277,9 +322,12 @@ export function Diplomas() {
                         </td>
                         <td>
                           {item.elegivel ? (
-                            <span className="badge estado-concluido">Elegível</span>
+                            <span className="badge">Elegível</span>
                           ) : (
-                            <span className="muted" title={item.bloqueio?.detalhe ?? undefined}>
+                            <span
+                              className="badge warning"
+                              title={item.bloqueio?.detalhe ?? undefined}
+                            >
                               {item.bloqueio?.razao ?? 'Inelegível'}
                             </span>
                           )}
@@ -304,35 +352,56 @@ export function Diplomas() {
           {passo === 2 && (
             <section className="panel" aria-labelledby="confirmar-titulo">
               <h2 id="confirmar-titulo">Confirmar colação</h2>
-              <p className="muted">{selecionados.size} aluno(s) selecionado(s).</p>
-              <form className="form-grid" onSubmit={onConfirmar}>
-                <label>
-                  Data da cerimônia
-                  <input
-                    type="date"
-                    required
-                    value={dataColacao}
-                    onChange={(event) => setDataColacao(event.target.value)}
-                  />
-                </label>
-                <label>
-                  Livro
-                  <input required value={livro} onChange={(event) => setLivro(event.target.value)} />
-                </label>
-                <label>
-                  Folha
-                  <input required value={folha} onChange={(event) => setFolha(event.target.value)} />
-                </label>
-                <label>
-                  Turma (opcional)
-                  <input value={turma} onChange={(event) => setTurma(event.target.value)} />
-                </label>
+              <p className="muted">
+                {selecionados.size}{' '}
+                {selecionados.size === 1 ? 'aluno selecionado' : 'alunos selecionados'}. Informe os
+                dados do livro de colação.
+              </p>
+              <form className="form-stack" onSubmit={onConfirmar}>
+                <div className="grid">
+                  <label htmlFor="diploma-data-colacao">
+                    Data da cerimônia
+                    <input
+                      id="diploma-data-colacao"
+                      type="date"
+                      required
+                      value={dataColacao}
+                      onChange={(event) => setDataColacao(event.target.value)}
+                    />
+                  </label>
+                  <label htmlFor="diploma-livro">
+                    Livro
+                    <input
+                      id="diploma-livro"
+                      required
+                      value={livro}
+                      onChange={(event) => setLivro(event.target.value)}
+                    />
+                  </label>
+                  <label htmlFor="diploma-folha">
+                    Folha
+                    <input
+                      id="diploma-folha"
+                      required
+                      value={folha}
+                      onChange={(event) => setFolha(event.target.value)}
+                    />
+                  </label>
+                  <label htmlFor="diploma-turma">
+                    Turma (opcional)
+                    <input
+                      id="diploma-turma"
+                      value={turma}
+                      onChange={(event) => setTurma(event.target.value)}
+                    />
+                  </label>
+                </div>
                 <div className="wizard-actions">
                   <button type="button" className="ghost" onClick={() => setPasso(1)}>
                     Voltar
                   </button>
                   <button type="submit" disabled={confirmar.isPending || !colecao.can('confirm')}>
-                    {confirmar.isPending ? 'Confirmando…' : 'Confirmar colação'}
+                    Confirmar colação
                   </button>
                 </div>
               </form>
@@ -344,7 +413,14 @@ export function Diplomas() {
       {cursoId && !mensagemEscopo && (
         <section className="panel" aria-labelledby="pendentes-titulo">
           <h2 id="pendentes-titulo">Entrega física pendente</h2>
-          {pendentes.isLoading && <p className="muted">Carregando diplomas…</p>}
+          <p className="muted">
+            Anexe o PDF, se houver, e registre quando o diploma for entregue ao egresso.
+          </p>
+          {pendentes.isLoading && (
+            <p className="muted" aria-busy="true">
+              Carregando diplomas…
+            </p>
+          )}
           {pendentes.isError && (
             <div className="banner danger" role="alert">
               Não foi possível carregar diplomas pendentes.{' '}
@@ -366,7 +442,9 @@ export function Diplomas() {
                   <th scope="col">Número</th>
                   <th scope="col">Colação</th>
                   <th scope="col">PDF</th>
-                  <th scope="col">Ações</th>
+                  <th scope="col">
+                    <span className="sr-only">Ações</span>
+                  </th>
                 </tr>
               </thead>
               <tbody>
@@ -377,6 +455,7 @@ export function Diplomas() {
                     onEntregar={() => {
                       setEntregaId(item.id)
                       setErro(null)
+                      setInfo(null)
                     }}
                     onUpload={(file) => upload.mutate({ id: item.id, file })}
                     uploading={upload.isPending}
@@ -385,15 +464,64 @@ export function Diplomas() {
               </tbody>
             </table>
           )}
+        </section>
+      )}
 
-          {entregaId && (
-            <form className="form-grid" onSubmit={onEntregar} aria-label="Confirmar entrega">
-              <h3>Confirmar entrega</h3>
-              <label>
+      {confirmarAberto && (
+        <div className="modal-backdrop" role="presentation" onClick={() => setConfirmarAberto(false)}>
+          <div
+            className="panel confirm-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="colacao-confirm-titulo"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <h2 id="colacao-confirm-titulo">Registrar colação</h2>
+            <p>
+              Confirmar colação de <strong>{selecionados.size}</strong>{' '}
+              {selecionados.size === 1 ? 'aluno' : 'alunos'} em{' '}
+              <strong>{formatarData(dataColacao)}</strong>, livro <strong>{livro}</strong>, folha{' '}
+              <strong>{folha}</strong>? Esta ação gera os diplomas pendentes de entrega.
+            </p>
+            <div className="action-bar">
+              <button type="button" className="ghost" onClick={() => setConfirmarAberto(false)}>
+                Cancelar
+              </button>
+              <button
+                type="button"
+                disabled={confirmar.isPending}
+                onClick={() => confirmar.mutate()}
+              >
+                {confirmar.isPending ? 'Confirmando…' : 'Confirmar registro'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {entregaId && diplomaEntrega && (
+        <div className="overlay" role="presentation" onClick={() => setEntregaId(null)}>
+          <aside
+            className="assignment-board"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="entrega-titulo"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <h2 id="entrega-titulo">Confirmar entrega</h2>
+            <p className="muted">
+              Diploma de <strong>{diplomaEntrega.alunoNome ?? diplomaEntrega.alunoId}</strong> (
+              <code>{diplomaEntrega.numero}</code>).
+            </p>
+            <form className="form-stack" onSubmit={onEntregar} aria-label="Confirmar entrega">
+              <label htmlFor="diploma-metodo">
                 Modalidade
                 <select
+                  id="diploma-metodo"
                   value={metodo}
-                  onChange={(event) => setMetodo(event.target.value as (typeof METODOS)[number]['value'])}
+                  onChange={(event) =>
+                    setMetodo(event.target.value as (typeof METODOS)[number]['value'])
+                  }
                 >
                   {METODOS.map((item) => (
                     <option key={item.value} value={item.value}>
@@ -402,17 +530,23 @@ export function Diplomas() {
                   ))}
                 </select>
               </label>
-              <label>
+              <label htmlFor="diploma-data-entrega">
                 Data da entrega
                 <input
+                  id="diploma-data-entrega"
                   type="date"
                   required
                   value={dataEntrega}
                   onChange={(event) => setDataEntrega(event.target.value)}
                 />
               </label>
-              <div className="wizard-actions">
-                <button type="button" className="ghost" onClick={() => setEntregaId(null)}>
+              <div className="action-bar">
+                <button
+                  type="button"
+                  className="ghost"
+                  onClick={() => setEntregaId(null)}
+                  disabled={entregar.isPending}
+                >
                   Cancelar
                 </button>
                 <button type="submit" disabled={entregar.isPending}>
@@ -420,8 +554,8 @@ export function Diplomas() {
                 </button>
               </div>
             </form>
-          )}
-        </section>
+          </aside>
+        </div>
       )}
     </section>
   )
@@ -432,6 +566,13 @@ function detalheForbidden(error: unknown): string | null {
     return error.message
   }
   return null
+}
+
+function formatarData(valor: string) {
+  if (!valor) return '—'
+  const data = new Date(`${valor}T12:00:00`)
+  if (Number.isNaN(data.getTime())) return valor
+  return data.toLocaleDateString('pt-BR')
 }
 
 function LinhaPendente({
@@ -455,9 +596,9 @@ function LinhaPendente({
       <td>{new Date(item.dataColacao).toLocaleDateString('pt-BR')}</td>
       <td>
         {item.temPdf ? (
-          <span className="badge estado-concluido">Anexado</span>
+          <span className="badge">Anexado</span>
         ) : actions.can('upload-pdf') ? (
-          <label className="ghost">
+          <label className="button-link ghost">
             Enviar PDF
             <input
               type="file"
@@ -466,9 +607,7 @@ function LinhaPendente({
               disabled={uploading}
               onChange={(event) => {
                 const file = event.target.files?.[0]
-                if (file) {
-                  onUpload(file)
-                }
+                if (file) onUpload(file)
                 event.target.value = ''
               }}
             />
@@ -479,7 +618,7 @@ function LinhaPendente({
       </td>
       <td className="actions">
         {actions.can('confirm-delivery') && (
-          <button type="button" className="secondary" onClick={onEntregar}>
+          <button type="button" className="ghost" onClick={onEntregar}>
             Confirmar entrega
           </button>
         )}

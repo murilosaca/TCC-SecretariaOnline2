@@ -2,33 +2,25 @@ import { Link } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { ApiError } from '../../api/client'
 import { bffApi } from '../../api/bff'
+import { useAuth } from '../../auth/AuthContext'
 import { useActions } from '../../hooks/useActions'
 import { blocoKpi, blocoLista } from '../../lib/dashboardBlocks'
 import { rotuloCodigo } from '../../lib/rotulos'
 import type { FilaSecretariaDashboard, KpisSecretariaDashboard } from '../../models/dashboard'
 
 const STALE_MS = 60_000
-const TILES: { rel: string; label: string }[] = [
-  { rel: 'cursos', label: 'Cursos' },
-  { rel: 'alunos', label: 'Alunos' },
-  { rel: 'disciplinas', label: 'Disciplinas' },
-  { rel: 'calendarios', label: 'Calendários' },
-  { rel: 'fila-solicitacoes', label: 'Fila de solicitações' },
-  { rel: 'atrasados', label: 'Atrasados' },
-  { rel: 'diplomas', label: 'Diplomas' },
-  { rel: 'estatisticas', label: 'Estatísticas' },
-  { rel: 'importacoes', label: 'Importações' },
-  { rel: 'exportacoes', label: 'Exportações' },
-]
 
 export function InicioSecretaria() {
   const queryClient = useQueryClient()
+  const { links: menuLinks } = useAuth()
+  const menu = useActions(menuLinks)
   const dashboard = useQuery({
     queryKey: ['bff', 'dashboard', 'secretary'],
     queryFn: () => bffApi.dashboardSecretaria(),
     staleTime: STALE_MS,
   })
   const actions = useActions(dashboard.data?._links)
+  const podeDeliberar = menu.can('deliberar')
   const forbidden = dashboard.isError && dashboard.error instanceof ApiError && dashboard.error.status === 403
   const carregando = dashboard.isLoading || dashboard.isRefetching
 
@@ -94,17 +86,19 @@ export function InicioSecretaria() {
       {dashboard.data && (
         <>
           <KpiRowSecretaria loading={carregando} kpis={dashboard.data.kpis} actions={actions} />
-          <FilaSecretaria
-            loading={carregando}
-            itens={dashboard.data.filaPriorizada}
-            onRetry={() => dashboard.refetch()}
-          />
-          <AgendaDia
-            loading={carregando}
-            itens={dashboard.data.agendaDia}
-            onRetry={() => dashboard.refetch()}
-          />
-          <QuickTiles actions={actions} />
+          <div className="dashboard-main">
+            <FilaSecretaria
+              loading={carregando}
+              itens={dashboard.data.filaPriorizada}
+              podeDeliberar={podeDeliberar}
+              onRetry={() => dashboard.refetch()}
+            />
+            <AgendaDia
+              loading={carregando}
+              itens={dashboard.data.agendaDia}
+              onRetry={() => dashboard.refetch()}
+            />
+          </div>
         </>
       )}
     </section>
@@ -122,7 +116,7 @@ function KpiRowSecretaria({
 }) {
   if (loading) {
     return (
-      <div className="kpi-row" aria-busy="true">
+      <div className="kpi-row kpi-row-secretaria" aria-busy="true">
         <div className="skeleton skeleton-kpi" />
         <div className="skeleton skeleton-kpi" />
         <div className="skeleton skeleton-kpi" />
@@ -131,20 +125,20 @@ function KpiRowSecretaria({
     )
   }
   return (
-    <div className="kpi-row">
+    <div className="kpi-row kpi-row-secretaria">
       <Kpi
-        label="Abertas"
+        label="Solicitações abertas"
         valor={kpis.abertas}
         href={actions.href('fila-solicitacoes')}
         ariaLabel="Ver fila de solicitações"
       />
       <Kpi
-        label="Atrasadas"
+        label="Solicitações atrasadas"
         valor={kpis.atrasadas}
         href={actions.href('atrasados')}
         ariaLabel="Ver solicitações atrasadas"
       />
-      <Kpi label="Concluídas hoje" valor={kpis.concluidasHoje} />
+      <Kpi label="Solicitações concluídas hoje" valor={kpis.concluidasHoje} />
       <Kpi
         label="Eventos do dia"
         valor={kpis.eventosDia}
@@ -189,10 +183,12 @@ function Kpi({
 function FilaSecretaria({
   loading,
   itens,
+  podeDeliberar,
   onRetry,
 }: {
   loading: boolean
   itens: FilaSecretariaDashboard[] | null
+  podeDeliberar: boolean
   onRetry: () => void
 }) {
   const estado = blocoLista(itens)
@@ -223,6 +219,11 @@ function FilaSecretaria({
               <th scope="col">Tipo</th>
               <th scope="col">Estado</th>
               <th scope="col">SLA</th>
+              {podeDeliberar && (
+                <th scope="col" className="col-acoes">
+                  Ações
+                </th>
+              )}
             </tr>
           </thead>
           <tbody>
@@ -238,6 +239,13 @@ function FilaSecretaria({
                   {item.slaStatus === 'warning' && <span className="sla-warning">Vence em 24 h</span>}
                   {!item.slaStatus && <span className="muted">No prazo</span>}
                 </td>
+                {podeDeliberar && (
+                  <td className="col-acoes">
+                    <Link to={`/solicitacoes/${item.id}/deliberar`} className="button-link ghost">
+                      Deliberar
+                    </Link>
+                  </td>
+                )}
               </tr>
             ))}
           </tbody>
@@ -288,21 +296,3 @@ function AgendaDia({
   )
 }
 
-function QuickTiles({ actions }: { actions: ReturnType<typeof useActions> }) {
-  const visiveis = TILES.filter((tile) => actions.can(tile.rel))
-  if (visiveis.length === 0) {
-    return null
-  }
-  return (
-    <section className="panel" aria-labelledby="atalhos-titulo">
-      <h2 id="atalhos-titulo">Atalhos</h2>
-      <div className="quick-tiles">
-        {visiveis.map((tile) => (
-          <Link key={tile.rel} to={actions.href(tile.rel) ?? '#'} className="quick-tile">
-            {tile.label}
-          </Link>
-        ))}
-      </div>
-    </section>
-  )
-}

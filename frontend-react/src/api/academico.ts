@@ -30,6 +30,7 @@ export const academicoApi = {
 
   listarAlunos: (idCurso?: string, termo?: string, page = 0, size = 20) =>
     api.get<PageResponse<Aluno>>('/academico/alunos', { idCurso, termo, page, size }),
+  obterAluno: (id: string) => api.get<Aluno>(`/academico/alunos/${id}`),
   criarAluno: (body: AlunoRequest) => api.post<Aluno>('/academico/alunos', body),
   atualizarAluno: (id: string, body: AlunoRequest) => api.put<Aluno>(`/academico/alunos/${id}`, body),
   excluirAluno: (id: string) => api.delete(`/academico/alunos/${id}`),

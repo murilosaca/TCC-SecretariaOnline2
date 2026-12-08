@@ -26,13 +26,27 @@ vi.mock('../../api/perfis', () => ({
             authorities: [],
             quantidadeAuthorities: 0,
             quantidadeUsuarios: 0,
-            _links: { self: '/admin/perfis/p2', excluir: '/admin/perfis/p2' },
+            _links: {
+              self: '/admin/perfis/p2',
+              atualizar: '/admin/perfis/p2',
+              excluir: '/admin/perfis/p2',
+            },
           },
         ],
         page: { number: 0, size: 20, totalElements: 2, totalPages: 1 },
+        _links: { criar: '/admin/perfis' },
       }),
     criar: vi.fn(),
+    atualizar: vi.fn(),
     excluir: vi.fn(),
+  },
+  autoridadesApi: {
+    listar: () =>
+      Promise.resolve({
+        authorities: [],
+        perfis: [],
+        matriz: {},
+      }),
   },
 }))
 

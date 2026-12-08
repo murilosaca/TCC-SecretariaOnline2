@@ -48,7 +48,10 @@ export function Atrasados() {
       <header className="page-head">
         <div>
           <h1 id="atrasados-titulo">Solicitações atrasadas</h1>
-          <p className="muted">SLA vencido nos cursos vinculados (F5.5).</p>
+          <p className="muted">
+            Aqui ficam as solicitações dos seus cursos cujo prazo já venceu. Você pode deliberar
+            diretamente ou exportar a lista em CSV.
+          </p>
         </div>
         <button type="button" onClick={() => void exportarCsv()} disabled={exportando || forbidden}>
           {exportando ? 'Exportando…' : 'Exportar'}
@@ -97,7 +100,9 @@ export function Atrasados() {
               <th scope="col">Estado</th>
               <th scope="col">Deliberador</th>
               <th scope="col">SLA</th>
-              <th scope="col">Ações</th>
+              <th scope="col" className="col-acoes">
+                Ações
+              </th>
             </tr>
           </thead>
           <tbody>
@@ -153,12 +158,14 @@ function Linha({ item }: { item: Solicitacao }) {
       <td className="sla-danger">
         Atrasado{item.diasAtraso != null ? ` (${item.diasAtraso}d)` : ''}
       </td>
-      <td className="actions">
-        {actions.can('deliberar') && (
-          <Link to={`/solicitacoes/${item.id}/deliberar`} className="button-link ghost">
-            Deliberar
-          </Link>
-        )}
+      <td className="col-acoes">
+        <div className="actions actions-centered">
+          {actions.can('deliberar') && (
+            <Link to={`/solicitacoes/${item.id}/deliberar`} className="button-link ghost">
+              Deliberar
+            </Link>
+          )}
+        </div>
       </td>
     </tr>
   )

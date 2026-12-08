@@ -61,7 +61,7 @@ const NAV_GRUPOS: NavGrupo[] = [
     id: 'formativas',
     titulo: 'Formativas',
     itens: [
-      { rel: 'comissoes-caaf', label: 'Pool CAAF' },
+      { rel: 'comissoes-caaf', label: 'Atribuição de formativas' },
       { rel: 'revisao-caaf', label: 'Revisão CAAF' },
     ],
   },

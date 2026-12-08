@@ -94,20 +94,20 @@ export function PoolCaaf() {
         <div>
           <h1>Comissão CAAF</h1>
           <p className="muted">
-            Pool coletivo de formativas. Atribua a si ou a um colega. Aprovação em lote só para
-            atividades com presença já validada pelo sistema.
+            Formativas que ainda precisam de parecer. Pegue uma para si ou passe a um colega.
+            Aprovar várias de uma vez só vale quando a presença já foi confirmada.
           </p>
         </div>
       </header>
 
       {forbidden && (
         <p className="empty" role="status">
-          Pool da CAAF indisponível para esta sessão.
+          Você não tem acesso à fila da CAAF nesta sessão.
         </p>
       )}
       {pool.isError && !forbidden && (
         <div className="banner danger" role="alert">
-          Não foi possível carregar o pool da CAAF.{' '}
+          Não foi possível carregar as formativas da CAAF.{' '}
           <button type="button" onClick={() => pool.refetch()}>
             Tentar de novo
           </button>
@@ -123,7 +123,7 @@ export function PoolCaaf() {
       )}
       {pool.isLoading && (
         <p className="muted" aria-busy="true">
-          Carregando pool da CAAF…
+          Carregando formativas da CAAF…
         </p>
       )}
 
@@ -142,7 +142,7 @@ export function PoolCaaf() {
           )}
           {pool.data.content.length === 0 ? (
             <p className="empty" role="status">
-              Nenhuma atividade aguardando revisão no pool.
+              Nenhuma formativa aguardando revisão.
             </p>
           ) : (
             <Tabela
@@ -207,7 +207,7 @@ function Kpis({ kpis }: { kpis: CaafPool['kpis'] }) {
   return (
     <div className="kpi-row">
       <article className="kpi-card">
-        <p className="kpi-label">Pool total</p>
+        <p className="kpi-label">Na fila</p>
         <p className="kpi-value">{kpis.poolTotal}</p>
       </article>
       <article className="kpi-card">
@@ -324,26 +324,30 @@ function Linha({
       <td>{item.cargaHoraria}h</td>
       <td>{dataBr(item.createdAt)}</td>
       <td>
-        {item.noPool && <span className="badge no-pool">No pool</span>}
+        {item.noPool && <span className="badge no-pool">Sem responsável</span>}
         {item.comigo && <span className="badge comigo">Comigo</span>}
         {!item.noPool && !item.comigo && (item.responsavelRotulo ?? '—')}
       </td>
       <td className="col-acoes">
-        <div className="actions actions-centered">
-          {actions.can('revisar') && (
-            <Link to={`/formativas/${item.id}/revisar`} className="button-link ghost">
-              Revisar
-            </Link>
-          )}
+        <div className="actions-stack" aria-label="Ações da formativa">
+          <div className="actions-stack-row">
+            {actions.can('revisar') && (
+              <Link to={`/formativas/${item.id}/revisar`} className="button-link ghost">
+                Revisar
+              </Link>
+            )}
+            {podeAtribuir && (
+              <button type="button" className="ghost" onClick={() => onAbrirQuadro([item.id])} disabled={pending}>
+                Atribuir…
+              </button>
+            )}
+          </div>
           {podeAtribuir && item.noPool && (
-            <button type="button" className="ghost" onClick={() => onAtribuirAMim(item.id)} disabled={pending}>
-              Atribuir a mim
-            </button>
-          )}
-          {podeAtribuir && (
-            <button type="button" className="ghost" onClick={() => onAbrirQuadro([item.id])} disabled={pending}>
-              Atribuir…
-            </button>
+            <div className="actions-stack-row">
+              <button type="button" className="ghost" onClick={() => onAtribuirAMim(item.id)} disabled={pending}>
+                Atribuir para mim
+              </button>
+            </div>
           )}
         </div>
       </td>

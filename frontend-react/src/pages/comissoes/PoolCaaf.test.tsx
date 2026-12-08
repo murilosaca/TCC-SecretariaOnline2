@@ -81,20 +81,20 @@ describe('PoolCaaf', () => {
   it('mostra loading, empty e 403 honesto', async () => {
     pool.mockReturnValue(new Promise(() => undefined))
     const { unmount } = renderPage()
-    expect(screen.getByText('Carregando pool da CAAF…')).toBeTruthy()
+    expect(screen.getByText('Carregando formativas da CAAF…')).toBeTruthy()
     unmount()
 
     pool.mockResolvedValue(vazio)
     const empty = renderPage()
     await waitFor(() => {
-      expect(screen.getByText('Nenhuma atividade aguardando revisão no pool.')).toBeTruthy()
+      expect(screen.getByText('Nenhuma formativa aguardando revisão.')).toBeTruthy()
     })
     empty.unmount()
 
     pool.mockRejectedValue(new ApiError(403, 'negado'))
     renderPage()
     await waitFor(() => {
-      expect(screen.getByText('Pool da CAAF indisponível para esta sessão.')).toBeTruthy()
+      expect(screen.getByText('Você não tem acesso à fila da CAAF nesta sessão.')).toBeTruthy()
     })
   })
 
@@ -119,10 +119,10 @@ describe('PoolCaaf', () => {
     await waitFor(() => {
       expect(screen.getByText('Pool CAAF SEPT — oficina com presença')).toBeTruthy()
     })
-    expect(screen.getByText('No pool')).toBeTruthy()
-    expect(screen.getByText('Atribuir a mim')).toBeTruthy()
+    expect(screen.getByText('Sem responsável')).toBeTruthy()
+    expect(screen.getByText('Atribuir para mim')).toBeTruthy()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Atribuir a mim' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Atribuir para mim' }))
     await waitFor(() => {
       expect(atribuir).toHaveBeenCalledWith('f1', 'caaf-1')
     })

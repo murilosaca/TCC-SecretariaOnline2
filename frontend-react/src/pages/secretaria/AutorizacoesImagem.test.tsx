@@ -64,7 +64,7 @@ describe('AutorizacoesImagem', () => {
     expect(screen.queryByRole('checkbox')).toBeNull()
   })
 
-  it('mantém o status visível quando o lote falha', async () => {
+  it('aprova pela coluna de ações e mantém o status quando o lote falha', async () => {
     listar.mockResolvedValue({
       content: [item],
       page: { number: 0, size: 50, totalElements: 1, totalPages: 1 },
@@ -72,9 +72,21 @@ describe('AutorizacoesImagem', () => {
     })
     deliberar.mockRejectedValue(new ApiError(409, 'Uma ou mais solicitações não estão abertas.', undefined, ['img-1']))
     renderTela()
-    fireEvent.click(await screen.findByRole('checkbox', { name: 'Selecionar Ana' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Aprovar' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Aprovar' }))
     expect((await screen.findByRole('alert')).textContent).toContain('img-1')
     await waitFor(() => expect(screen.getByText('Aberta')).toBeTruthy())
+  })
+
+  it('mostra a barra de lote acima da tabela ao selecionar', async () => {
+    listar.mockResolvedValue({
+      content: [item],
+      page: { number: 0, size: 50, totalElements: 1, totalPages: 1 },
+      _links: { bulkDeliberate: '/requests/bulk-deliberate' },
+    })
+    renderTela()
+    fireEvent.click(await screen.findByRole('checkbox', { name: 'Selecionar Ana' }))
+    expect(screen.getByRole('region', { name: 'Ações em lote' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Aprovar selecionadas' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Rejeitar selecionadas' })).toBeTruthy()
   })
 })

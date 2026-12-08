@@ -13,6 +13,7 @@ vi.mock('../../api/academico', () => ({
     listarCursos: (...args: unknown[]) => listarCursos(...args),
     criarCurso: vi.fn(),
     atualizarCurso: vi.fn(),
+    definirAtivoCurso: vi.fn(),
     excluirCurso: vi.fn(),
   },
 }))
@@ -58,7 +59,7 @@ describe('Cursos', () => {
     })
     renderPage()
     expect(await screen.findByText('TADS-SEPT')).toBeTruthy()
-    expect(screen.queryByText('Novo curso')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Novo curso' })).toBeNull()
     expect(screen.queryByText('Editar')).toBeNull()
     expect(screen.queryByText('Excluir')).toBeNull()
   })
@@ -91,11 +92,15 @@ describe('Cursos', () => {
       page: { number: 0, size: 20, totalElements: 1, totalPages: 1 },
     })
     renderPage()
-    expect(await screen.findByText('Novo curso')).toBeTruthy()
+    expect(await screen.findByRole('button', { name: 'Novo curso' })).toBeTruthy()
     expect(screen.getByText('Editar')).toBeTruthy()
     expect(screen.getByText('Excluir')).toBeTruthy()
     expect(screen.getByText('1')).toBeTruthy()
-    expect(screen.getByText('Coordenador')).toBeTruthy()
+    expect(screen.getByText('Ativo')).toBeTruthy()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Novo curso' }))
+    expect(await screen.findByRole('dialog', { name: 'Novo curso' })).toBeTruthy()
+    expect(screen.getByLabelText('Buscar coordenador')).toBeTruthy()
     expect(screen.getByLabelText('Buscar secretários')).toBeTruthy()
     expect(screen.queryByPlaceholderText('uuid, uuid')).toBeNull()
   })
@@ -135,6 +140,7 @@ describe('Cursos', () => {
     )
     renderPage()
     fireEvent.click(await screen.findByText('Excluir'))
+    fireEvent.click(await screen.findByRole('button', { name: 'Confirmar exclusão' }))
     expect(
       await screen.findByText('Curso possui alunos ou disciplinas vinculados; desvincule antes de excluir.'),
     ).toBeTruthy()

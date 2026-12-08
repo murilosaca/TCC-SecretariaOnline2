@@ -1,107 +1,75 @@
 import { FormEvent, useMemo, useState } from 'react'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { academicoApi } from '../../api/academico'
+import { Link } from 'react-router-dom'
+import { useQuery } from '@tanstack/react-query'
 import { ApiError } from '../../api/client'
 import { estagiosApi } from '../../api/estagios'
 import { useActions } from '../../hooks/useActions'
 import { rotuloSituacaoEstagio, vigencia } from '../../lib/estagio'
 import type { Estagio } from '../../models/estagio'
 
-const vazio = {
-  alunoId: '',
-  alunoRotulo: '',
-  empresa: '',
-  supervisor: '',
-  inicio: '',
-  fim: '',
-}
+type OrientadorFiltro = '' | 'com' | 'sem'
 
 export function EstagiosSecretaria() {
-  const queryClient = useQueryClient()
-  const [form, setForm] = useState(vazio)
-  const [editandoId, setEditandoId] = useState<string | null>(null)
-  const [termo, setTermo] = useState('')
-  const [erro, setErro] = useState<string | null>(null)
+  const [buscaDraft, setBuscaDraft] = useState('')
+  const [situacaoDraft, setSituacaoDraft] = useState('')
+  const [orientadorDraft, setOrientadorDraft] = useState<OrientadorFiltro>('')
+  const [busca, setBusca] = useState('')
+  const [situacao, setSituacao] = useState('')
+  const [orientador, setOrientador] = useState<OrientadorFiltro>('')
 
   const lista = useQuery({
-    queryKey: ['estagios', 'secretaria'],
-    queryFn: () => estagiosApi.listarDoEscopo(),
+    queryKey: ['estagios', 'secretaria', situacao],
+    queryFn: () => estagiosApi.listarDoEscopo(situacao || undefined, 0, 100),
   })
   const colecao = useActions(lista.data?._links)
-  const mostrarForm = editandoId != null || colecao.can('novo')
   const forbidden = lista.isError && lista.error instanceof ApiError && lista.error.status === 403
 
-  const alunos = useQuery({
-    queryKey: ['alunos', 'estagio-secretaria', termo],
-    queryFn: () => academicoApi.listarAlunos(undefined, termo || undefined, 0, 100),
-    enabled: mostrarForm && editandoId == null,
-  })
-
-  const opcoes = useMemo(() => {
-    const conteudo = alunos.data?.content ?? []
-    if (form.alunoId && !conteudo.some((item) => item.id === form.alunoId)) {
-      return [{ id: form.alunoId, grr: '', nome: form.alunoRotulo || 'Aluno do estágio' }, ...conteudo]
-    }
-    return conteudo
-  }, [alunos.data, form.alunoId, form.alunoRotulo])
-
-  const salvar = useMutation({
-    mutationFn: () => {
-      const body = {
-        alunoId: form.alunoId,
-        empresa: form.empresa,
-        supervisor: form.supervisor,
-        inicio: form.inicio,
-        fim: form.fim,
+  const filtrados = useMemo(() => {
+    const termo = busca.trim().toLowerCase()
+    return (lista.data?.content ?? []).filter((item) => {
+      if (orientador === 'sem' && item.idOrientador) {
+        return false
       }
-      return editandoId ? estagiosApi.atualizar(editandoId, body) : estagiosApi.criar(body)
-    },
-    onSuccess: () => {
-      setForm(vazio)
-      setEditandoId(null)
-      setTermo('')
-      setErro(null)
-      queryClient.invalidateQueries({ queryKey: ['estagios', 'secretaria'] })
-    },
-    onError: (falha) => {
-      setErro(falha instanceof ApiError ? falha.message : 'Falha ao salvar o estágio.')
-    },
-  })
-
-  function onSubmit(event: FormEvent) {
-    event.preventDefault()
-    setErro(null)
-    salvar.mutate()
-  }
-
-  function editar(item: Estagio) {
-    setEditandoId(item.id)
-    setErro(null)
-    setForm({
-      alunoId: item.idAluno,
-      alunoRotulo: item.alunoNome ?? 'Aluno do estágio',
-      empresa: item.empresa,
-      supervisor: item.supervisor,
-      inicio: item.inicio.slice(0, 10),
-      fim: item.fim.slice(0, 10),
+      if (orientador === 'com' && !item.idOrientador) {
+        return false
+      }
+      if (!termo) {
+        return true
+      }
+      const alvo = [item.alunoNome, item.empresa, item.supervisor, item.orientadorRotulo]
+        .filter(Boolean)
+        .join(' ')
+        .toLowerCase()
+      return alvo.includes(termo)
     })
+  }, [lista.data, busca, orientador])
+
+  function aplicarFiltros(event: FormEvent) {
+    event.preventDefault()
+    setBusca(buscaDraft)
+    setSituacao(situacaoDraft)
+    setOrientador(orientadorDraft)
   }
 
-  function cancelar() {
-    setEditandoId(null)
-    setForm(vazio)
-    setErro(null)
-  }
-
-  const alunosIndisponiveis = mostrarForm && editandoId == null && alunos.isError
+  const filtrosAtivos = Boolean(busca || situacao || orientador)
 
   return (
     <section className="page">
       <header className="page-head">
-        <h1>Cadastro de estágios</h1>
-        <p className="muted">
-          Estágios dos cursos vinculados à secretaria. O orientador nasce vazio; a comissão COE atribui depois.
-        </p>
+        <div className="page-head-lead">
+          <div className="page-head-title-row">
+            <h1>Cadastro de estágios</h1>
+            {colecao.can('novo') && (
+              <Link to="/secretaria/estagios/nova" className="button-link">
+                Novo estágio
+              </Link>
+            )}
+          </div>
+          <p className="muted">
+            Consulte e gerencie os estágios dos cursos da secretaria. O orientador é definido depois
+            pela COE.
+          </p>
+        </div>
       </header>
 
       {forbidden && (
@@ -109,106 +77,46 @@ export function EstagiosSecretaria() {
           Você não tem permissão para registrar estágios.
         </p>
       )}
-      {(erro || (lista.isError && !forbidden)) && (
+      {lista.isError && !forbidden && (
         <div className="banner danger" role="alert">
-          {erro ?? 'Não foi possível carregar os estágios.'}{' '}
-          {lista.isError && !forbidden && (
-            <button type="button" onClick={() => lista.refetch()}>
-              Tentar de novo
-            </button>
-          )}
-        </div>
-      )}
-      {alunosIndisponiveis && (
-        <div className="banner danger" role="alert">
-          Não foi possível carregar os alunos do escopo. O registro fica indisponível sem essa lista.
+          Não foi possível carregar os estágios.{' '}
+          <button type="button" onClick={() => lista.refetch()}>
+            Tentar de novo
+          </button>
         </div>
       )}
 
-      {mostrarForm && (
-        <form className="panel" onSubmit={onSubmit}>
-          <h2>{editandoId ? 'Editar estágio' : 'Novo estágio'}</h2>
-          <p className="muted">O aluno é escolhido na lista do curso. O identificador não é digitado.</p>
-          <div className="grid">
-            {editandoId == null && (
-              <label>
-                Buscar aluno
-                <input
-                  value={termo}
-                  onChange={(event) => setTermo(event.target.value)}
-                  placeholder="Nome, GRR ou e-mail"
-                />
-              </label>
-            )}
-            <label>
-              Aluno
-              <select
-                value={form.alunoId}
-                onChange={(event) => setForm({ ...form, alunoId: event.target.value })}
-                required
-                disabled={editandoId != null || alunos.isLoading || alunosIndisponiveis}
-              >
-                <option value="">Selecione</option>
-                {opcoes.map((aluno) => (
-                  <option key={aluno.id} value={aluno.id}>
-                    {aluno.grr ? `${aluno.grr} — ${aluno.nome}` : aluno.nome}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              Empresa
-              <input
-                value={form.empresa}
-                onChange={(event) => setForm({ ...form, empresa: event.target.value })}
-                required
-                maxLength={200}
-              />
-            </label>
-            <label>
-              Supervisor
-              <input
-                value={form.supervisor}
-                onChange={(event) => setForm({ ...form, supervisor: event.target.value })}
-                required
-                maxLength={200}
-              />
-            </label>
-            <label>
-              Início
-              <input
-                type="date"
-                value={form.inicio}
-                onChange={(event) => setForm({ ...form, inicio: event.target.value })}
-                required
-              />
-            </label>
-            <label>
-              Fim
-              <input
-                type="date"
-                value={form.fim}
-                onChange={(event) => setForm({ ...form, fim: event.target.value })}
-                required
-              />
-            </label>
-          </div>
-          {alunos.isLoading && editandoId == null && (
-            <p className="muted" aria-busy="true">
-              Carregando alunos…
-            </p>
-          )}
-          {editandoId == null && alunos.data && alunos.data.page.totalElements > alunos.data.content.length && (
-            <p className="muted">Há mais alunos neste escopo. Refine a busca por nome, GRR ou e-mail.</p>
-          )}
-          <button type="submit" disabled={salvar.isPending || alunosIndisponiveis || (editandoId == null && !form.alunoId)}>
-            Salvar
-          </button>
-          {editandoId && (
-            <button type="button" className="ghost" onClick={cancelar}>
-              Cancelar
-            </button>
-          )}
+      {!forbidden && (
+        <form className="filter-bar" onSubmit={aplicarFiltros} aria-label="Filtros de estágios">
+          <label>
+            Busca
+            <input
+              value={buscaDraft}
+              onChange={(event) => setBuscaDraft(event.target.value)}
+              placeholder="Aluno, empresa ou supervisor"
+            />
+          </label>
+          <label>
+            Situação
+            <select value={situacaoDraft} onChange={(event) => setSituacaoDraft(event.target.value)}>
+              <option value="">Todas</option>
+              <option value="ATIVO">Ativo</option>
+              <option value="PENDENTE">Pendente</option>
+              <option value="CONCLUIDO">Concluído</option>
+            </select>
+          </label>
+          <label>
+            Orientador
+            <select
+              value={orientadorDraft}
+              onChange={(event) => setOrientadorDraft(event.target.value as OrientadorFiltro)}
+            >
+              <option value="">Todos</option>
+              <option value="sem">Sem orientador</option>
+              <option value="com">Com orientador</option>
+            </select>
+          </label>
+          <button type="submit">Filtrar</button>
         </form>
       )}
 
@@ -219,11 +127,18 @@ export function EstagiosSecretaria() {
       )}
       {lista.data && lista.data.content.length === 0 && (
         <p className="empty" role="status">
-          Nenhum estágio registrado nos cursos da secretaria.
+          {filtrosAtivos
+            ? 'Nenhum estágio encontrado com estes filtros.'
+            : 'Nenhum estágio registrado nos cursos da secretaria.'}
         </p>
       )}
-      {lista.data && lista.data.content.length > 0 && (
-        <table>
+      {lista.data && lista.data.content.length > 0 && filtrados.length === 0 && (
+        <p className="empty" role="status">
+          Nenhum estágio encontrado com estes filtros.
+        </p>
+      )}
+      {filtrados.length > 0 && (
+        <table className="data-table">
           <thead>
             <tr>
               <th scope="col">Aluno</th>
@@ -238,8 +153,8 @@ export function EstagiosSecretaria() {
             </tr>
           </thead>
           <tbody>
-            {lista.data.content.map((item) => (
-              <Linha key={item.id} item={item} onEditar={editar} />
+            {filtrados.map((item) => (
+              <Linha key={item.id} item={item} />
             ))}
           </tbody>
         </table>
@@ -248,7 +163,7 @@ export function EstagiosSecretaria() {
   )
 }
 
-function Linha({ item, onEditar }: { item: Estagio; onEditar: (item: Estagio) => void }) {
+function Linha({ item }: { item: Estagio }) {
   const actions = useActions(item._links)
   return (
     <tr>
@@ -263,9 +178,9 @@ function Linha({ item, onEditar }: { item: Estagio; onEditar: (item: Estagio) =>
       <td className="col-acoes">
         <div className="actions actions-centered">
           {actions.can('editar') && (
-            <button type="button" className="ghost" onClick={() => onEditar(item)}>
+            <Link to={`/secretaria/estagios/${item.id}`} className="button-link ghost">
               Editar
-            </button>
+            </Link>
           )}
         </div>
       </td>

@@ -24,8 +24,10 @@ vi.mock('../../api/tiposSolicitacao', async () => {
             },
           ],
           page: { number: 0, size: 20, totalElements: 1, totalPages: 1 },
+          _links: { criar: '/admin/tipos-solicitacao' },
         }),
       criar: vi.fn(),
+      salvarRascunho: vi.fn(),
       publicar: vi.fn(),
       excluir: vi.fn(),
     },
@@ -43,7 +45,7 @@ describe('TiposSolicitacao', () => {
     fireEvent.click(await screen.findByRole('button', { name: /Declaração simples/ }))
     const publicar = screen.getByRole('button', { name: 'Publicar' }) as HTMLButtonElement
     expect(publicar.disabled).toBe(false)
-    fireEvent.change(screen.getByLabelText('Esquema do formulário (form_schema)'), { target: { value: '{' } })
+    fireEvent.change(screen.getByLabelText('form_schema'), { target: { value: '{' } })
     expect((screen.getByRole('button', { name: 'Publicar' }) as HTMLButtonElement).disabled).toBe(true)
     expect(screen.getByText(/JSON inválido na linha/)).toBeTruthy()
   })

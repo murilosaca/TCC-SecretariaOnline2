@@ -74,4 +74,14 @@ describe('NovaSolicitacao interna', () => {
     renderNova()
     expect(await screen.findByRole('combobox', { name: 'Em nome de' })).toBeTruthy()
   })
+
+  it('não deixa escolher tipo sem aluno na solicitação interna', async () => {
+    links.atual = { 'nova-interna': '/solicitacoes/nova' }
+    renderNova()
+    const tipo = await screen.findByRole('button', { name: /Declaração simples/ })
+    expect((tipo as HTMLButtonElement).disabled).toBe(true)
+    expect(
+      screen.getByText(/Selecione o aluno antes de escolher o tipo/),
+    ).toBeTruthy()
+  })
 })

@@ -1,6 +1,7 @@
 import { FormEvent, useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { academicoApi } from '../../api/academico'
 import { ApiError } from '../../api/client'
 import { solicitacoesApi } from '../../api/solicitacoes'
 import { useActions } from '../../hooks/useActions'
@@ -18,7 +19,7 @@ export function FilaCentral() {
   const [estadoDraft, setEstadoDraft] = useState(estado)
   const [tipoDraft, setTipoDraft] = useState(tipo)
   const [cursoDraft, setCursoDraft] = useState(curso)
-  const [atrasoDraft, setAtrasoDraft] = useState(atraso)
+  const [atrasoDraft, setAtrasoDraft] = useState(atraso ? 'true' : '')
   const [selecionados, setSelecionados] = useState<string[]>([])
   const [deliberadorId, setDeliberadorId] = useState('')
   const [erroAcao, setErroAcao] = useState<string | null>(null)
@@ -27,13 +28,17 @@ export function FilaCentral() {
     queryKey: ['request-types', 'filtro'],
     queryFn: () => solicitacoesApi.listarTipos(0, 100),
   })
+  const cursos = useQuery({
+    queryKey: ['cursos', 'fila-filtro'],
+    queryFn: () => academicoApi.listarCursos(0, 100),
+  })
   const publicados = (tipos.data?.content ?? []).filter((tipo) => tipo.status !== 'DRAFT')
 
   useEffect(() => {
     setEstadoDraft(estado)
     setTipoDraft(tipo)
     setCursoDraft(curso)
-    setAtrasoDraft(atraso)
+    setAtrasoDraft(atraso ? 'true' : '')
   }, [estado, tipo, curso, atraso])
 
   const lista = useQuery({
@@ -49,7 +54,7 @@ export function FilaCentral() {
   })
 
   const atribuir = useMutation({
-    mutationFn: () => solicitacoesApi.atribuirEmMassa(selecionados, deliberadorId),
+    mutationFn: (ids: string[]) => solicitacoesApi.atribuirEmMassa(ids, deliberadorId),
     onSuccess: async () => {
       setSelecionados([])
       setDeliberadorId('')
@@ -72,15 +77,15 @@ export function FilaCentral() {
     const next = new URLSearchParams()
     if (estadoDraft) next.set('estado', estadoDraft)
     if (tipoDraft) next.set('tipo', tipoDraft)
-    if (cursoDraft.trim()) next.set('curso', cursoDraft.trim())
-    if (atrasoDraft) next.set('atraso', 'true')
+    if (cursoDraft) next.set('curso', cursoDraft)
+    if (atrasoDraft === 'true') next.set('atraso', 'true')
     next.set('page', '0')
     setParams(next)
     setSelecionados([])
   }
 
   function alternar(id: string, marcado: boolean) {
-    setSelecionados((atual) => (marcado ? [...atual, id] : atual.filter((x) => x !== id)))
+    setSelecionados((atual) => (marcado ? [...new Set([...atual, id])] : atual.filter((x) => x !== id)))
   }
 
   function alternarTodos(marcado: boolean) {
@@ -92,15 +97,20 @@ export function FilaCentral() {
   return (
     <section className="page" aria-labelledby="fila-titulo">
       <header className="page-head">
-        <div>
-          <h1 id="fila-titulo">Fila de solicitações</h1>
-          <p className="muted">Consulta central dos cursos vinculados (F5.2).</p>
+        <div className="page-head-lead">
+          <div className="page-head-title-row">
+            <h1 id="fila-titulo">Fila de solicitações</h1>
+            {colecao.can('novaInterna') && (
+              <Link to={colecao.href('novaInterna') ?? '/solicitacoes/nova'} className="button-link">
+                Nova interna
+              </Link>
+            )}
+          </div>
+          <p className="muted">
+            Acompanhe e atribua as solicitações dos cursos da secretaria. Use os filtros para achar o
+            que precisa e delibere ou indique um professor responsável.
+          </p>
         </div>
-        {colecao.can('novaInterna') && (
-          <Link to={colecao.href('novaInterna') ?? '/solicitacoes/nova'} className="button-link">
-            Nova interna
-          </Link>
-        )}
       </header>
 
       {forbidden && (
@@ -140,7 +150,11 @@ export function FilaCentral() {
             Tipo
             <select value={tipoDraft} onChange={(e) => setTipoDraft(e.target.value)}>
               <option value="">Todos</option>
-              {tipos.isLoading && <option value="" disabled>Carregando tipos…</option>}
+              {tipos.isLoading && (
+                <option value="" disabled>
+                  Carregando tipos…
+                </option>
+              )}
               {publicados.map((tipo) => (
                 <option key={tipo.codigo} value={tipo.codigo}>
                   {tipo.nome}
@@ -150,21 +164,28 @@ export function FilaCentral() {
             {tipos.isError && <span className="field-error">Não foi possível carregar os tipos.</span>}
           </label>
           <label>
-            Curso (UUID)
-            <input
-              value={cursoDraft}
-              onChange={(e) => setCursoDraft(e.target.value)}
-              placeholder="Opcional"
-              autoComplete="off"
-            />
+            Curso
+            <select value={cursoDraft} onChange={(e) => setCursoDraft(e.target.value)}>
+              <option value="">Todos</option>
+              {cursos.isLoading && (
+                <option value="" disabled>
+                  Carregando cursos…
+                </option>
+              )}
+              {(cursos.data?.content ?? []).map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.sigla ? `${item.sigla} — ${item.nome}` : item.nome}
+                </option>
+              ))}
+            </select>
+            {cursos.isError && <span className="field-error">Não foi possível carregar os cursos.</span>}
           </label>
-          <label className="checkbox-row">
-            <input
-              type="checkbox"
-              checked={atrasoDraft}
-              onChange={(e) => setAtrasoDraft(e.target.checked)}
-            />
-            Somente atrasadas
+          <label>
+            Prazo
+            <select value={atrasoDraft} onChange={(e) => setAtrasoDraft(e.target.value)}>
+              <option value="">Todos</option>
+              <option value="true">Somente atrasadas</option>
+            </select>
           </label>
           <button type="submit">Filtrar</button>
         </form>
@@ -177,73 +198,84 @@ export function FilaCentral() {
       )}
       {lista.data && lista.data.content.length === 0 && (
         <p className="empty" role="status">
-          Nenhuma solicitação aberta
+          Nenhuma solicitação encontrada com estes filtros.
         </p>
       )}
       {lista.data && lista.data.content.length > 0 && (
-        <table className="data-table">
-          <thead>
-            <tr>
-              <th scope="col">
-                <input
-                  type="checkbox"
-                  checked={atribuiveis.length > 0 && selecionados.length === atribuiveis.length}
-                  onChange={(e) => alternarTodos(e.target.checked)}
-                  aria-label="Selecionar todas atribuíveis"
-                  disabled={atribuiveis.length === 0}
+        <>
+          {selecionados.length > 0 && (
+            <div className="bulk-bar bulk-bar-top" role="region" aria-label="Atribuição em massa">
+              <p>
+                {selecionados.length}{' '}
+                {selecionados.length === 1 ? 'solicitação selecionada' : 'solicitações selecionadas'}
+              </p>
+              <div className="bulk-bar-actions">
+                <label>
+                  Deliberador
+                  <select
+                    value={deliberadorId}
+                    onChange={(e) => setDeliberadorId(e.target.value)}
+                    aria-label="Selecionar deliberador"
+                  >
+                    <option value="">Selecione</option>
+                    {(lista.data.deliberadores ?? []).map((d) => (
+                      <option key={d.id} value={d.id}>
+                        {d.nome}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <button
+                  type="button"
+                  disabled={!deliberadorId || atribuir.isPending}
+                  onClick={() => atribuir.mutate(selecionados)}
+                >
+                  Atribuir
+                </button>
+              </div>
+            </div>
+          )}
+          <table className="data-table">
+            <thead>
+              <tr>
+                <th scope="col">
+                  {atribuiveis.length > 0 ? (
+                    <input
+                      type="checkbox"
+                      checked={selecionados.length === atribuiveis.length}
+                      onChange={(e) => alternarTodos(e.target.checked)}
+                      aria-label="Selecionar todas atribuíveis"
+                    />
+                  ) : null}
+                </th>
+                <th scope="col">Número</th>
+                <th scope="col">Aluno</th>
+                <th scope="col">Tipo</th>
+                <th scope="col">Estado</th>
+                <th scope="col">Deliberador</th>
+                <th scope="col">SLA</th>
+                <th scope="col" className="col-acoes">
+                  Ações
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {lista.data.content.map((item) => (
+                <Linha
+                  key={item.id}
+                  item={item}
+                  selecionado={selecionados.includes(item.id)}
+                  pending={atribuir.isPending}
+                  onAlternar={alternar}
+                  onAtribuir={() => {
+                    setSelecionados([item.id])
+                    setDeliberadorId('')
+                  }}
                 />
-              </th>
-              <th scope="col">Número</th>
-              <th scope="col">Aluno</th>
-              <th scope="col">Tipo</th>
-              <th scope="col">Estado</th>
-              <th scope="col">Deliberador</th>
-              <th scope="col">SLA</th>
-              <th scope="col">Ações</th>
-            </tr>
-          </thead>
-          <tbody>
-            {lista.data.content.map((item) => (
-              <Linha
-                key={item.id}
-                item={item}
-                selecionado={selecionados.includes(item.id)}
-                onAlternar={alternar}
-              />
-            ))}
-          </tbody>
-        </table>
-      )}
-
-      {selecionados.length > 0 && (
-        <div className="bulk-bar" role="region" aria-label="Atribuição em massa">
-          <p>
-            {selecionados.length}{' '}
-            {selecionados.length === 1 ? 'solicitação selecionada' : 'solicitações selecionadas'}
-          </p>
-          <label>
-            Deliberador
-            <select
-              value={deliberadorId}
-              onChange={(e) => setDeliberadorId(e.target.value)}
-              aria-label="Selecionar deliberador"
-            >
-              <option value="">Selecione</option>
-              {(lista.data?.deliberadores ?? []).map((d) => (
-                <option key={d.id} value={d.id}>
-                  {d.nome}
-                </option>
               ))}
-            </select>
-          </label>
-          <button
-            type="button"
-            disabled={!deliberadorId || atribuir.isPending}
-            onClick={() => atribuir.mutate()}
-          >
-            Atribuir
-          </button>
-        </div>
+            </tbody>
+          </table>
+        </>
       )}
 
       {lista.data && lista.data.page.totalPages > 1 && (
@@ -282,38 +314,53 @@ export function FilaCentral() {
 function Linha({
   item,
   selecionado,
+  pending,
   onAlternar,
+  onAtribuir,
 }: {
   item: Solicitacao
   selecionado: boolean
+  pending: boolean
   onAlternar: (id: string, marcado: boolean) => void
+  onAtribuir: () => void
 }) {
   const actions = useActions(item._links)
+  const podeAtribuir = actions.can('bulk_assign')
   const slaClass =
     item.slaStatus === 'danger' ? 'sla-danger' : item.slaStatus === 'warning' ? 'sla-warning' : undefined
   return (
     <tr>
       <td>
-        <input
-          type="checkbox"
-          checked={selecionado}
-          disabled={!actions.can('bulk_assign')}
-          onChange={(e) => onAlternar(item.id, e.target.checked)}
-          aria-label={`Selecionar ${item.protocolo}`}
-        />
+        {podeAtribuir ? (
+          <input
+            type="checkbox"
+            checked={selecionado}
+            onChange={(e) => onAlternar(item.id, e.target.checked)}
+            aria-label={`Selecionar ${item.protocolo}`}
+          />
+        ) : null}
       </td>
       <td>{item.protocolo}</td>
       <td>{item.solicitanteNome || '—'}</td>
       <td>{item.tipoNome}</td>
       <td>{rotuloCodigo(item.estado)}</td>
       <td>{item.deliberadorNome || '—'}</td>
-      <td className={slaClass}>{item.slaStatus === 'danger' ? 'Atrasado' : item.slaStatus === 'warning' ? 'Alerta' : 'No prazo'}</td>
-      <td className="actions">
-        {actions.can('deliberar') && (
-          <Link to={`/solicitacoes/${item.id}/deliberar`} className="button-link ghost">
-            Deliberar
-          </Link>
-        )}
+      <td className={slaClass}>
+        {item.slaStatus === 'danger' ? 'Atrasado' : item.slaStatus === 'warning' ? 'Alerta' : 'No prazo'}
+      </td>
+      <td className="col-acoes">
+        <div className="actions actions-centered">
+          {podeAtribuir && (
+            <button type="button" className="ghost" disabled={pending} onClick={onAtribuir}>
+              Atribuir
+            </button>
+          )}
+          {actions.can('deliberar') && (
+            <Link to={`/solicitacoes/${item.id}/deliberar`} className="button-link ghost">
+              Deliberar
+            </Link>
+          )}
+        </div>
       </td>
     </tr>
   )

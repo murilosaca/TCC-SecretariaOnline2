@@ -3,6 +3,14 @@ import { useQuery } from '@tanstack/react-query'
 import { ApiError } from '../../api/client'
 import { auditApi, type AuditLogItem } from '../../api/audit'
 
+function formatarQuando(valor: string) {
+  const data = new Date(valor)
+  if (Number.isNaN(data.getTime())) {
+    return valor
+  }
+  return data.toLocaleString('pt-BR')
+}
+
 export function AuditLog() {
   const [ator, setAtor] = useState('')
   const [acao, setAcao] = useState('')
@@ -43,22 +51,50 @@ export function AuditLog() {
   return (
     <section className="page" aria-labelledby="audit-titulo">
       <header className="page-head">
-        <div>
+        <div className="page-head-lead">
           <h1 id="audit-titulo">Trilha de auditoria</h1>
-          <p className="muted">Somente leitura. O intervalo padrão é o último ano.</p>
+          <p className="muted">
+            Histórico imutável do que aconteceu no sistema: quem fez o quê, em qual registro e quando.
+            Use os filtros para investigar um caso. Sem exclusão nem edição.
+          </p>
         </div>
       </header>
-      <form className="filters" onSubmit={aplicar}>
-        <label htmlFor="audit-ator">Ator</label>
-        <input id="audit-ator" value={ator} onChange={(event) => setAtor(event.target.value)} />
-        <label htmlFor="audit-acao">Ação</label>
-        <input id="audit-acao" value={acao} onChange={(event) => setAcao(event.target.value)} />
-        <label htmlFor="audit-entidade">Entidade</label>
-        <input id="audit-entidade" value={entidade} onChange={(event) => setEntidade(event.target.value)} />
-        <label htmlFor="audit-de">De</label>
-        <input id="audit-de" type="date" value={de} onChange={(event) => setDe(event.target.value)} />
-        <label htmlFor="audit-ate">Até</label>
-        <input id="audit-ate" type="date" value={ate} onChange={(event) => setAte(event.target.value)} />
+      <form className="filter-bar" onSubmit={aplicar} aria-label="Filtros da trilha de auditoria">
+        <label htmlFor="audit-ator">
+          Quem
+          <input
+            id="audit-ator"
+            value={ator}
+            onChange={(event) => setAtor(event.target.value)}
+            placeholder="Nome ou e-mail"
+          />
+        </label>
+        <label htmlFor="audit-acao">
+          Ação
+          <input
+            id="audit-acao"
+            value={acao}
+            onChange={(event) => setAcao(event.target.value)}
+            placeholder="Ex.: login, reset de senha"
+          />
+        </label>
+        <label htmlFor="audit-entidade">
+          Registro
+          <input
+            id="audit-entidade"
+            value={entidade}
+            onChange={(event) => setEntidade(event.target.value)}
+            placeholder="Tipo ou identificador"
+          />
+        </label>
+        <label htmlFor="audit-de">
+          De
+          <input id="audit-de" type="date" value={de} onChange={(event) => setDe(event.target.value)} />
+        </label>
+        <label htmlFor="audit-ate">
+          Até
+          <input id="audit-ate" type="date" value={ate} onChange={(event) => setAte(event.target.value)} />
+        </label>
         <button type="submit">Filtrar</button>
       </form>
       {forbidden && <p className="empty">Trilha indisponível para esta sessão.</p>}
@@ -67,20 +103,24 @@ export function AuditLog() {
         <thead>
           <tr>
             <th>Quando</th>
-            <th>Ator</th>
+            <th>Quem</th>
             <th>Ação</th>
-            <th>Entidade</th>
+            <th>Registro</th>
+            <th>
+              <span className="sr-only">Detalhes</span>
+            </th>
           </tr>
         </thead>
         <tbody>
           {(lista.data?.content ?? []).map((item) => (
             <tr key={item.id}>
-              <td>{item.timestamp}</td>
+              <td>{formatarQuando(item.timestamp)}</td>
               <td>{item.atorNome ?? '—'}</td>
               <td>{item.acao}</td>
-              <td>
-                <button type="button" onClick={() => setAberto(item)}>
-                  Ver diff
+              <td>{item.entidade ?? '—'}</td>
+              <td className="actions">
+                <button type="button" className="ghost" onClick={() => setAberto(item)}>
+                  Ver alterações
                 </button>
               </td>
             </tr>
@@ -88,20 +128,36 @@ export function AuditLog() {
         </tbody>
       </table>
       {aberto && (
-        <aside className="drawer" role="dialog" aria-labelledby="diff-titulo">
-          <h2 id="diff-titulo">Diff</h2>
-          <p>
-            <strong>Antes</strong>
-          </p>
-          <pre>{aberto.payloadAntes ?? '—'}</pre>
-          <p>
-            <strong>Depois</strong>
-          </p>
-          <pre>{aberto.payloadDepois ?? '—'}</pre>
-          <button type="button" onClick={() => setAberto(null)}>
-            Fechar
-          </button>
-        </aside>
+        <div className="overlay" role="presentation" onClick={() => setAberto(null)}>
+          <aside
+            className="assignment-board"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="audit-detalhe-titulo"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <h2 id="audit-detalhe-titulo">O que mudou</h2>
+            <p className="muted">
+              {formatarQuando(aberto.timestamp)}
+              {aberto.atorNome ? ` · ${aberto.atorNome}` : ''}
+              {aberto.acao ? ` · ${aberto.acao}` : ''}
+              {aberto.entidade ? ` · ${aberto.entidade}` : ''}
+            </p>
+            <p>
+              <strong>Antes</strong>
+            </p>
+            <pre>{aberto.payloadAntes ?? '—'}</pre>
+            <p>
+              <strong>Depois</strong>
+            </p>
+            <pre>{aberto.payloadDepois ?? '—'}</pre>
+            <div className="action-bar">
+              <button type="button" onClick={() => setAberto(null)}>
+                Fechar
+              </button>
+            </div>
+          </aside>
+        </div>
       )}
     </section>
   )

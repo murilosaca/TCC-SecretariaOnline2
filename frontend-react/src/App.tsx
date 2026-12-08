@@ -33,9 +33,12 @@ import { NovaSenha } from './pages/publico/NovaSenha'
 import { RecuperarSenha } from './pages/publico/RecuperarSenha'
 import { VerificarCertificado } from './pages/publico/VerificarCertificado'
 import { VerificarProtocolo } from './pages/publico/VerificarProtocolo'
+import { AlunoFormulario } from './pages/secretaria/AlunoFormulario'
 import { Alunos } from './pages/secretaria/Alunos'
 import { Diplomas } from './pages/secretaria/Diplomas'
+import { EstagioFormulario } from './pages/secretaria/EstagioFormulario'
 import { EstagiosSecretaria } from './pages/secretaria/EstagiosSecretaria'
+import { TccFormulario } from './pages/secretaria/TccFormulario'
 import { TccsSecretaria } from './pages/secretaria/TccsSecretaria'
 import { Calendarios } from './pages/secretaria/Calendarios'
 import { PoolCoe } from './pages/comissoes/PoolCoe'
@@ -61,6 +64,7 @@ import { Jobs } from './pages/admin/Jobs'
 import { Perfis } from './pages/admin/Perfis'
 import { TiposSolicitacao } from './pages/admin/TiposSolicitacao'
 import { TemplatesComunicacao } from './pages/admin/TemplatesComunicacao'
+import { UsuarioFormulario } from './pages/admin/UsuarioFormulario'
 import { Usuarios } from './pages/admin/Usuarios'
 import { Comunicacao } from './pages/comunicacao/Comunicacao'
 import { PublicarComunicado } from './pages/comunicacao/PublicarComunicado'
@@ -118,8 +122,14 @@ export default function App() {
           <Route path="professor/eventos" element={<ProfessorEventos />} />
           <Route path="secretaria/cursos" element={<Cursos />} />
           <Route path="secretaria/disciplinas" element={<Disciplinas />} />
+          <Route path="secretaria/alunos/nova" element={<AlunoFormulario />} />
+          <Route path="secretaria/alunos/:id" element={<AlunoFormulario />} />
           <Route path="secretaria/alunos" element={<Alunos />} />
+          <Route path="secretaria/estagios/nova" element={<EstagioFormulario />} />
+          <Route path="secretaria/estagios/:id" element={<EstagioFormulario />} />
           <Route path="secretaria/estagios" element={<EstagiosSecretaria />} />
+          <Route path="secretaria/tccs/nova" element={<TccFormulario />} />
+          <Route path="secretaria/tccs/:id" element={<TccFormulario />} />
           <Route path="secretaria/tccs" element={<TccsSecretaria />} />
           <Route path="secretaria/diplomas" element={<Diplomas />} />
           <Route path="secretaria/calendarios" element={<Calendarios />} />
@@ -134,6 +144,8 @@ export default function App() {
           <Route path="secretaria/autorizacoes-imagem" element={<AutorizacoesImagem />} />
           <Route path="secretaria/importacoes" element={<Importacoes />} />
           <Route path="secretaria/exportacoes" element={<Exportacoes />} />
+          <Route path="admin/usuarios/nova" element={<UsuarioFormulario />} />
+          <Route path="admin/usuarios/:id" element={<UsuarioFormulario />} />
           <Route path="admin/usuarios" element={<Usuarios />} />
           <Route path="admin/audit-log" element={<AuditLog />} />
           <Route path="admin/jobs" element={<Jobs />} />

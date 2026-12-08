@@ -15,6 +15,7 @@ import br.ufpr.sept.so2.shared.domain.valueobject.Email
 import br.ufpr.sept.so2.shared.domain.valueobject.Grr
 import br.ufpr.sept.so2.shared.infrastructure.Uuids
 import com.fasterxml.jackson.databind.ObjectMapper
+import org.springframework.dao.DataIntegrityViolationException
 import org.springframework.data.domain.Page
 import org.springframework.data.domain.Pageable
 import org.springframework.stereotype.Service
@@ -156,7 +157,13 @@ class AlunoApplicationService(
 
     fun excluir(id: UUID, usuarioId: UUID, ip: String?) {
         val aluno = buscarPorId(id, usuarioId)
-        alunoRepository.deleteById(id)
+        try {
+            alunoRepository.deleteById(id)
+        } catch (_: DataIntegrityViolationException) {
+            throw ConflitoEstadoException(
+                "Aluno possui histórico vinculado (formativas, matrículas ou outros registros) e não pode ser excluído.",
+            )
+        }
         auditLogPort.append(
             "aluno.excluido",
             usuarioId,

@@ -1,16 +1,15 @@
-import { FormEvent, useMemo, useState } from 'react'
+import { FormEvent, useEffect, useState } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { academicoApi } from '../../api/academico'
 import { atendimentosApi } from '../../api/atendimentos'
 import { ApiError } from '../../api/client'
 import { useActions } from '../../hooks/useActions'
+import type { Aluno } from '../../models/academico'
 
 const LIMITE_MB = 10
 const LIMITE_BYTES = LIMITE_MB * 1024 * 1024
 
 const vazio = {
-  alunoId: '',
-  alunoRotulo: '',
   categoriaId: '',
   assunto: '',
   resposta: '',
@@ -19,9 +18,16 @@ const vazio = {
 export function Atendimentos() {
   const [form, setForm] = useState(vazio)
   const [termo, setTermo] = useState('')
+  const [termoDebounced, setTermoDebounced] = useState('')
+  const [aluno, setAluno] = useState<Aluno | null>(null)
   const [anexo, setAnexo] = useState<File | null>(null)
   const [erroArquivo, setErroArquivo] = useState<string | null>(null)
   const [sucesso, setSucesso] = useState<string | null>(null)
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setTermoDebounced(termo.trim()), 300)
+    return () => window.clearTimeout(timer)
+  }, [termo])
 
   const categorias = useQuery({
     queryKey: ['atendimentos', 'categorias'],
@@ -31,27 +37,23 @@ export function Atendimentos() {
   const colecao = useActions(categorias.data?._links)
   const forbidden = categorias.isError && categorias.error instanceof ApiError && categorias.error.status === 403
 
-  const alunos = useQuery({
-    queryKey: ['alunos', 'atendimento', termo],
-    queryFn: () => academicoApi.listarAlunos(undefined, termo || undefined, 0, 100),
-    enabled: colecao.can('registrar') || Boolean(categorias.data),
+  const buscaAluno = useQuery({
+    queryKey: ['alunos', 'atendimento', termoDebounced],
+    queryFn: () => academicoApi.listarAlunos(undefined, termoDebounced, 0, 8),
+    enabled: (colecao.can('registrar') || Boolean(categorias.data)) && termoDebounced.length >= 2 && aluno == null,
   })
 
-  const opcoes = useMemo(() => {
-    const conteudo = alunos.data?.content ?? []
-    if (form.alunoId && !conteudo.some((item) => item.id === form.alunoId)) {
-      return [{ id: form.alunoId, grr: '', nome: form.alunoRotulo || 'Aluno selecionado' }, ...conteudo]
-    }
-    return conteudo
-  }, [alunos.data, form.alunoId, form.alunoRotulo])
-
-  const alunoSelecionado = opcoes.find((item) => item.id === form.alunoId)
+  const sugestoes = buscaAluno.data?.content ?? []
+  const listaAberta =
+    aluno == null &&
+    termoDebounced.length >= 2 &&
+    (buscaAluno.isFetching || buscaAluno.isSuccess || buscaAluno.isError)
   const categoriaSelecionada = categorias.data?.content.find((item) => item.id === form.categoriaId)
 
   const registrar = useMutation({
     mutationFn: () =>
       atendimentosApi.registrar({
-        alunoId: form.alunoId,
+        alunoId: aluno?.id ?? '',
         categoriaId: form.categoriaId,
         assunto: form.assunto,
         resposta: form.resposta,
@@ -60,6 +62,8 @@ export function Atendimentos() {
     onSuccess: () => {
       setForm(vazio)
       setTermo('')
+      setTermoDebounced('')
+      setAluno(null)
       setAnexo(null)
       setErroArquivo(null)
       setSucesso('Atendimento registrado')
@@ -96,7 +100,10 @@ export function Atendimentos() {
       <header className="page-head">
         <div>
           <h1>Registrar atendimento</h1>
-          <p className="muted">Registro imutável do guichê. O aluno dá ciência depois em Meus atendimentos.</p>
+          <p className="muted">
+            Use esta tela para registrar o atendimento presencial. O aluno recebe o resumo e confirma a
+            ciência depois, em Meus atendimentos.
+          </p>
         </div>
       </header>
 
@@ -125,52 +132,62 @@ export function Atendimentos() {
       )}
 
       {colecao.can('registrar') && (
-        <form className="card" onSubmit={onSubmit}>
-          <label>
-            Buscar aluno
-            <input
-              value={termo}
-              onChange={(event) => setTermo(event.target.value)}
-              placeholder="Nome ou GRR"
-            />
-          </label>
-          <label>
-            Aluno
-            <select
-              required
-              value={form.alunoId}
-              onChange={(event) => {
-                const escolhido = opcoes.find((item) => item.id === event.target.value)
-                setForm({
-                  ...form,
-                  alunoId: event.target.value,
-                  alunoRotulo: escolhido ? `${escolhido.nome} - ${escolhido.grr}` : '',
-                })
-              }}
-            >
-              <option value="">Selecione</option>
-              {opcoes.map((aluno) => (
-                <option key={aluno.id} value={aluno.id}>
-                  {aluno.nome} - {aluno.grr}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Categoria
-            <select
-              required
-              value={form.categoriaId}
-              onChange={(event) => setForm({ ...form, categoriaId: event.target.value })}
-            >
-              <option value="">Selecione</option>
-              {(categorias.data?.content ?? []).map((categoria) => (
-                <option key={categoria.id} value={categoria.id}>
-                  {categoria.nome}
-                </option>
-              ))}
-            </select>
-          </label>
+        <form className="panel atendimento-form" onSubmit={onSubmit}>
+          <div className="atendimento-dupla">
+            <div className="atendimento-aluno-campo busca-aluno-campo">
+              <label htmlFor="atendimento-aluno">Aluno</label>
+              <input
+                id="atendimento-aluno"
+                role="combobox"
+                aria-autocomplete="list"
+                aria-expanded={listaAberta}
+                aria-controls="atendimento-aluno-lista"
+                placeholder="Nome ou GRR"
+                required={aluno == null}
+                value={aluno ? `${aluno.nome} — ${aluno.grr}` : termo}
+                onChange={(event) => {
+                  setAluno(null)
+                  setTermo(event.target.value)
+                }}
+              />
+              {listaAberta && (
+                <ul id="atendimento-aluno-lista" className="combobox-sugestoes" role="listbox">
+                  {sugestoes.map((item) => (
+                    <li key={item.id} role="option">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setAluno(item)
+                          setTermo('')
+                        }}
+                      >
+                        {item.nome} — {item.grr}
+                      </button>
+                    </li>
+                  ))}
+                  {!buscaAluno.isFetching && sugestoes.length === 0 && termoDebounced.length >= 2 && (
+                    <li className="muted">Nenhum aluno encontrado.</li>
+                  )}
+                </ul>
+              )}
+              {aluno == null && <p className="muted caption">Digite pelo menos 2 caracteres para buscar.</p>}
+            </div>
+            <label>
+              Categoria
+              <select
+                required
+                value={form.categoriaId}
+                onChange={(event) => setForm({ ...form, categoriaId: event.target.value })}
+              >
+                <option value="">Selecione</option>
+                {(categorias.data?.content ?? []).map((categoria) => (
+                  <option key={categoria.id} value={categoria.id}>
+                    {categoria.nome}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
           <label>
             Assunto
             <input
@@ -189,30 +206,37 @@ export function Atendimentos() {
               onChange={(event) => setForm({ ...form, resposta: event.target.value })}
             />
           </label>
-          <label>
-            Anexo (PDF, até 10 MB)
-            <input
-              type="file"
-              accept="application/pdf,.pdf"
-              onChange={(event) => onArquivo(event.target.files?.[0] ?? null)}
-            />
-          </label>
-          {erroArquivo && (
-            <p className="field-error" role="alert">
-              {erroArquivo}
-            </p>
-          )}
-          <aside className="card" aria-live="polite">
+          <aside className="atendimento-preview" aria-live="polite">
             <h2>Preview da notificação</h2>
             <p>
-              <strong>{alunoSelecionado?.nome ?? 'Aluno'}</strong>
+              <strong>{aluno?.nome ?? 'Aluno'}</strong>
               {categoriaSelecionada ? ` · ${categoriaSelecionada.nome}` : ''}
             </p>
             <p>{form.assunto || 'Assunto'}</p>
             <p>{form.resposta || 'A resposta aparecerá aqui.'}</p>
             <p className="muted">Este e-mail será enviado ao aluno ao confirmar</p>
           </aside>
-          <button type="submit" disabled={registrar.isPending || Boolean(erroArquivo)}>
+          <div className="arquivo-campo">
+            <span className="arquivo-campo-rotulo">Anexo (PDF, até 10 MB)</span>
+            <label className="arquivo-picker">
+              <input
+                type="file"
+                className="sr-only"
+                accept="application/pdf,.pdf"
+                onChange={(event) => onArquivo(event.target.files?.[0] ?? null)}
+              />
+              <span className="arquivo-picker-btn">Escolher arquivo</span>
+            </label>
+            <span className={`arquivo-nome${anexo ? '' : ' muted'}`}>
+              {anexo ? anexo.name : 'Nenhum arquivo selecionado.'}
+            </span>
+          </div>
+          {erroArquivo && (
+            <p className="field-error" role="alert">
+              {erroArquivo}
+            </p>
+          )}
+          <button type="submit" disabled={registrar.isPending || !aluno || Boolean(erroArquivo)}>
             {registrar.isPending ? 'Registrando…' : 'Registrar'}
           </button>
         </form>

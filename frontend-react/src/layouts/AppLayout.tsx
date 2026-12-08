@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
+import { marcarSaidaVoluntaria } from '../auth/saida'
 import { CommandPalette } from '../components/CommandPalette'
 import { useActions } from '../hooks/useActions'
 
@@ -328,6 +329,7 @@ export function AppLayout() {
               type="button"
               className="ghost light"
               onClick={() => {
+                marcarSaidaVoluntaria()
                 queryClient.clear()
                 void logout()
               }}

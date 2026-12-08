@@ -87,6 +87,7 @@ export default function App() {
         <Route path="erro/:codigo" element={<Erro />} />
         <Route path="publico/verificar-protocolo" element={<VerificarProtocolo />} />
         <Route path="publico/verificar-protocolo/:id" element={<VerificarProtocolo />} />
+        <Route path="publico/verificar-certificado" element={<VerificarCertificado />} />
         <Route path="publico/verificar-certificado/:hash" element={<VerificarCertificado />} />
       </Route>
       <Route element={<RequireAuth />}>

@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '../../api/client'
@@ -39,6 +39,7 @@ function renderHash(path: string) {
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={[path]}>
         <Routes>
+          <Route path="/publico/verificar-certificado" element={<VerificarCertificado />} />
           <Route path="/publico/verificar-certificado/:hash" element={<VerificarCertificado />} />
         </Routes>
       </MemoryRouter>
@@ -54,6 +55,32 @@ describe('VerificarCertificado', () => {
     jwks.mockReset()
     verificarAssinatura.mockReset()
     useAuth.mockReturnValue({ status: 'anonymous', links: {} })
+  })
+
+  it('pede o hash quando a rota não traz um', () => {
+    renderHash('/publico/verificar-certificado')
+    expect(screen.getByRole('heading', { name: 'Verificar certificado' })).toBeTruthy()
+    expect(screen.getByLabelText('Hash do certificado')).toBeTruthy()
+    expect(verificarCertificado).not.toHaveBeenCalled()
+  })
+
+  it('recusa texto que não é SHA-256 e aceita o hash colado com quebra de linha', async () => {
+    renderHash('/publico/verificar-certificado')
+    const campo = () => screen.getByRole('textbox', { name: /Hash do certificado/ })
+    fireEvent.change(campo(), { target: { value: 'demo' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Consultar' }))
+    expect(screen.getByText(/64 caracteres/)).toBeTruthy()
+    expect(verificarCertificado).not.toHaveBeenCalled()
+
+    verificarCertificado.mockRejectedValue(new ApiError(404, 'não encontrado'))
+    const quebrado = `${HASH.slice(0, 32)}\n${HASH.slice(32)}`
+    fireEvent.change(campo(), { target: { value: quebrado } })
+    fireEvent.click(screen.getByRole('button', { name: 'Consultar' }))
+    await waitFor(() => {
+      expect(screen.getByText('Certificado inválido')).toBeTruthy()
+    })
+    expect(verificarCertificado).toHaveBeenCalledWith(HASH)
+    expect(screen.getByRole('link', { name: 'Informar outro hash' })).toBeTruthy()
   })
 
   it('mostra inválido sem dados quando o hash não existe (F0.7-c)', async () => {

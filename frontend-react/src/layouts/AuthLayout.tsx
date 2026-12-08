@@ -31,7 +31,7 @@ export function AuthLayout() {
         <span aria-hidden="true">·</span>
         <Link to="/publico/verificar-protocolo">Verificar protocolo</Link>
         <span aria-hidden="true">·</span>
-        <Link to="/publico/verificar-certificado/demo">Verificar certificado</Link>
+        <Link to="/publico/verificar-certificado">Verificar certificado</Link>
       </footer>
     </div>
   )

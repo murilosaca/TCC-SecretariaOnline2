@@ -4,6 +4,16 @@ export function normalizarHash(raw: string): string {
   return raw.trim().toLowerCase()
 }
 
+/** Hash colado do PDF (com quebra de linha) ou a URL do QR. */
+export function hashColado(raw: string): string {
+  const texto = raw.trim()
+  const deUrl = texto.match(/verificar-certificado\/([0-9a-f]{64})/i)
+  if (deUrl) {
+    return deUrl[1].toLowerCase()
+  }
+  return normalizarHash(texto.replace(/\s+/g, ''))
+}
+
 export function hashValido(raw: string): boolean {
   return HASH_SHA256.test(normalizarHash(raw))
 }

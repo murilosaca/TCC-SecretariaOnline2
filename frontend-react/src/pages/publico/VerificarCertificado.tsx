@@ -1,4 +1,5 @@
-import { Link, useParams } from 'react-router-dom'
+import { FormEvent, useState } from 'react'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { ApiError } from '../../api/client'
 import { publicoApi } from '../../api/publico'
@@ -6,6 +7,7 @@ import { useAuth } from '../../auth/AuthContext'
 import { useActions } from '../../hooks/useActions'
 import {
   chaveEd25519,
+  hashColado,
   hashValido,
   normalizarHash,
   verificarAssinaturaEd25519,
@@ -38,8 +40,12 @@ export function VerificarCertificado() {
     retry: false,
   })
 
+  if (!bruto) {
+    return <ConsultaFormulario />
+  }
+
   if (!formatoOk) {
-    return <ResultadoInvalido />
+    return <HashMalformado />
   }
 
   if (consulta.isLoading) {
@@ -166,7 +172,68 @@ function ResultadoValido({
           </a>
         </p>
       </article>
+      <OutroHash />
     </section>
+  )
+}
+
+function ConsultaFormulario() {
+  const navigate = useNavigate()
+  const [hash, setHash] = useState('')
+  const [erro, setErro] = useState<string | null>(null)
+
+  function onSubmit(event: FormEvent) {
+    event.preventDefault()
+    const valor = hashColado(hash)
+    if (!hashValido(valor)) {
+      setErro('Informe o hash SHA-256 impresso no certificado (64 caracteres).')
+      return
+    }
+    navigate(`/publico/verificar-certificado/${valor}`)
+  }
+
+  return (
+    <section className="page">
+      <h1>Verificar certificado</h1>
+      <p className="lead">
+        Cole o hash impresso no PDF quando o QR Code não puder ser lido. A consulta é pública.
+      </p>
+      <form className="panel auth-form" onSubmit={onSubmit} noValidate>
+        <label>
+          Hash do certificado
+          <input
+            name="hash"
+            spellCheck={false}
+            autoComplete="off"
+            placeholder="64 caracteres hexadecimais"
+            value={hash}
+            onChange={(event) => setHash(event.target.value)}
+            aria-invalid={Boolean(erro)}
+          />
+          {erro && <span className="field-error">{erro}</span>}
+        </label>
+        <button type="submit">Consultar</button>
+      </form>
+    </section>
+  )
+}
+
+function HashMalformado() {
+  return (
+    <section className="page">
+      <VoltarSessao />
+      <h1>Verificar certificado</h1>
+      <p className="empty">Esse endereço não contém um hash SHA-256.</p>
+      <OutroHash />
+    </section>
+  )
+}
+
+function OutroHash() {
+  return (
+    <p>
+      <Link to="/publico/verificar-certificado">Informar outro hash</Link>
+    </p>
   )
 }
 
@@ -180,6 +247,7 @@ function ResultadoInvalido() {
       <p className="empty">
         Este certificado não pôde ser verificado. Ele pode ser falso ou ter sido adulterado.
       </p>
+      <OutroHash />
       {status !== 'authenticated' && (
         <p>
           <Link to="/login">Voltar ao login</Link>

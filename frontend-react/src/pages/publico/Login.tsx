@@ -1,7 +1,8 @@
-import { FormEvent, useRef, useState } from 'react'
+import { FormEvent, useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { ApiError } from '../../api/client'
 import { useAuth } from '../../auth/AuthContext'
+import { limparSaidaVoluntaria } from '../../auth/saida'
 import { destinoPosLogin } from '../../lib/destinoPosLogin'
 
 export function Login() {
@@ -21,6 +22,10 @@ export function Login() {
     params.get('redefinida') === '1' ? 'success' : 'danger',
   )
   const [enviando, setEnviando] = useState(false)
+
+  useEffect(() => {
+    limparSaidaVoluntaria()
+  }, [])
 
   function validar(): boolean {
     const erros: { identificador?: string; senha?: string } = {}

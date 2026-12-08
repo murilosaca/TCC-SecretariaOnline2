@@ -48,6 +48,7 @@ class ObterEstagioUseCaseTest : StringSpec({
             override fun membrosDosCursos(cursoIds: Collection<UUID>) = membros.filter { cursoId in cursoIds }
             override fun ehMembro(usuarioId: UUID, curso: UUID) = usuarioId in membros && curso == cursoId
             override fun adicionarSeAusente(cursoId: UUID, usuarioId: UUID) = Unit
+            override fun removerSePresente(cursoId: UUID, usuarioId: UUID) = Unit
         },
     )
 

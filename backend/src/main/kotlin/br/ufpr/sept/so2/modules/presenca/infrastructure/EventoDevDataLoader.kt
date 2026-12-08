@@ -23,8 +23,9 @@ import java.time.OffsetDateTime
 import java.util.UUID
 
 /**
- * Eventos da demo (Proof of Stay v4.1): AGENDADO, EM_ANDAMENTO (janela aberta agora),
- * QR_SINGLE agendado e três CONCLUIDO com presença registrada.
+ * Eventos da demo (Proof of Stay v4.1): AGENDADO, dois EM_ANDAMENTO com PIN único
+ * (janela aberta agora; no segundo o aluno principal ainda não confirmou),
+ * QR_SINGLE agendado e CONCLUIDO com presença registrada.
  * Anfitriã: professora do TADS. O PIN `EVENT_DEV_PIN` vale para os eventos SECRET_SINGLE da demo.
  */
 @Component
@@ -84,6 +85,22 @@ class EventoDevDataLoader(
             agora,
         )
         hostPinPort.guardar(emAndamento.id, pin)
+        val pinAberto = garantir(
+            Def(
+                DemoSeedCatalog.EVENTO_PIN_ABERTO,
+                EventoEstado.EM_ANDAMENTO,
+                AttendanceMode.SECRET_SINGLE,
+                inicio = agora.minusMinutes(20),
+                fim = agora.plusHours(2),
+                entradaInicio = agora.minusMinutes(10),
+                entradaFim = agora.plusHours(1),
+            ),
+            anfitriaoId,
+            cursoId,
+            pinHash,
+            agora,
+        )
+        hostPinPort.guardar(pinAberto.id, pin)
         garantir(
             Def(
                 DemoSeedCatalog.EVENTO_QR_SINGLE,
@@ -100,15 +117,23 @@ class EventoDevDataLoader(
         val concluidoIa = garantirConcluido(DemoSeedCatalog.EVENTO_CONCLUIDO, 7, anfitriaoId, cursoId, agora)
         val concluidoGit = garantirConcluido(DemoSeedCatalog.EVENTO_CONCLUIDO_GIT, 14, anfitriaoId, cursoId, agora)
         val concluidoLgpd = garantirConcluido(DemoSeedCatalog.EVENTO_CONCLUIDO_LGPD, 21, anfitriaoId, cursoId, agora)
+        val concluidoAcessibilidade = garantirConcluido(
+            DemoSeedCatalog.EVENTO_CERTIFICADO_VERIFICAR,
+            10,
+            anfitriaoId,
+            cursoId,
+            agora,
+        )
 
         registrarPresenca(concluidoIa, DemoSeedCatalog.ALUNO_PRINCIPAL.email)
         registrarPresenca(concluidoIa, DemoSeedCatalog.ALUNA_COLEGA.email)
         registrarPresenca(concluidoIa, DemoSeedCatalog.ALUNO_COE.email)
         registrarPresenca(concluidoGit, DemoSeedCatalog.ALUNO_PRINCIPAL.email)
         registrarPresenca(concluidoLgpd, DemoSeedCatalog.ALUNA_CAMILA.email)
+        registrarPresenca(concluidoAcessibilidade, DemoSeedCatalog.ALUNO_PRINCIPAL.email)
 
         LOG.info(
-            "Eventos de presença da demo prontos (anfitriã {}: AGENDADO, EM_ANDAMENTO, QR_SINGLE, 3 CONCLUIDO).",
+            "Eventos de presença da demo prontos (anfitriã {}: AGENDADO, 2 EM_ANDAMENTO, QR_SINGLE, CONCLUIDO).",
             DemoSeedCatalog.PROFESSORA_TADS.email,
         )
     }

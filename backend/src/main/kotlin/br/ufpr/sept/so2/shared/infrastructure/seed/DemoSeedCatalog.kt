@@ -42,7 +42,7 @@ object DemoSeedCatalog {
 
     // ---- Funcionários ----------------------------------------------------------------------
 
-    /** Professora e coordenadora do TADS; orientadora de estágio/TCC; membro COE. */
+    /** Professora e coordenadora do TADS; orientadora de estágio/TCC; membro da CAAF. Não é da COE. */
     val PROFESSORA_TADS = Pessoa("Marina Costa Ribeiro", "marina.costa@ufpr.br")
     val COORDENADOR_GI = Pessoa("Carlos Eduardo Mendes", "carlos.mendes@ufpr.br")
     val SECRETARIA = Pessoa("Patrícia Souza Lima", "patricia.souza@ufpr.br")
@@ -175,6 +175,12 @@ object DemoSeedCatalog {
     const val EVENTO_CONCLUIDO_GIT = "Minicurso de Git e GitHub para Projetos Acadêmicos"
     const val EVENTO_CONCLUIDO_LGPD = "Palestra: Segurança da Informação e LGPD na Prática"
 
+    /** EM_ANDAMENTO, SECRET_SINGLE, janela aberta. O aluno principal ainda não registrou presença. */
+    const val EVENTO_PIN_ABERTO = "Roda de conversa: primeiro emprego em tecnologia"
+
+    /** CONCLUIDO, presença do aluno principal já registrada e certificado emitido para a verificação pública. */
+    const val EVENTO_CERTIFICADO_VERIFICAR = "Workshop de Acessibilidade Web no SEPT"
+
     const val EVENTO_CARGA_HORARIA = 4
 
     // ---- Estágio / TCC ---------------------------------------------------------------------
@@ -185,6 +191,10 @@ object DemoSeedCatalog {
     const val SUPERVISOR_ESTAGIO_COE = "Juliana Amaral Vasconcelos"
     const val EMPRESA_ESTAGIO_REVISAO_COE = "Nimbus Sistemas Educacionais Ltda"
     const val SUPERVISOR_ESTAGIO_REVISAO_COE = "Renata Pires Albuquerque"
+
+    /** Estágio anterior do aluno principal, já encerrado (TCE e relatório aprovados). */
+    const val EMPRESA_ESTAGIO_CONCLUIDO = "Lumina Interfaces Ltda"
+    const val SUPERVISOR_ESTAGIO_CONCLUIDO = "Paulo Henrique Vasques"
 
     const val TCC_TITULO_PRINCIPAL =
         "Plataforma web de secretaria acadêmica com trilha de auditoria para o SEPT/UFPR"

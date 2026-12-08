@@ -1,6 +1,7 @@
 package br.ufpr.sept.so2.modules.estagio.infrastructure
 
 import br.ufpr.sept.so2.modules.academico.application.ports.AlunoRepository
+import br.ufpr.sept.so2.modules.academico.domain.Aluno
 import br.ufpr.sept.so2.modules.arquivos.application.ports.ObjectStoragePort
 import br.ufpr.sept.so2.modules.arquivos.domain.StorageKey
 import br.ufpr.sept.so2.modules.estagio.application.ports.EstagioRepository
@@ -21,6 +22,7 @@ import org.springframework.data.domain.PageRequest
 import org.springframework.stereotype.Component
 import java.time.LocalDate
 import java.time.OffsetDateTime
+import java.util.UUID
 
 /**
  * Estágio do aluno principal: orientada pela professora do TADS, TCE já enviado (aguardando parecer)
@@ -79,8 +81,71 @@ class EstagioDevDataLoader(
             objectStoragePort.putObject(key, "application/pdf", pdf)
             estagioRepository.save(estagio)
         }
+        garantirConcluido(aluno, orientador.id, agora)
         garantirRevisaoCoe(agora)
-        LOG.info("Estágio da demo pronto (aluno principal, TCE enviado, RELATORIO_FINAL pendente).")
+        LOG.info(
+            "Estágio da demo pronto (aluno principal: TecnoPar em andamento e {} concluído).",
+            DemoSeedCatalog.EMPRESA_ESTAGIO_CONCLUIDO,
+        )
+    }
+
+    /** Estágio anterior do aluno principal: documentos aprovados e situação CONCLUIDO. */
+    private fun garantirConcluido(aluno: Aluno, orientadorId: UUID, agora: OffsetDateTime) {
+        val existentes = estagioRepository.findByAluno(aluno.id, null, PageRequest.of(0, 20)).content
+        if (existentes.any { it.empresa == DemoSeedCatalog.EMPRESA_ESTAGIO_CONCLUIDO }) {
+            return
+        }
+        val estagio = estagioRepository.save(
+            Estagio.abrir(
+                Uuids.v7(),
+                aluno.id,
+                aluno.idCurso,
+                orientadorId,
+                DemoSeedCatalog.EMPRESA_ESTAGIO_CONCLUIDO,
+                DemoSeedCatalog.SUPERVISOR_ESTAGIO_CONCLUIDO,
+                LocalDate.of(2025, 3, 3),
+                LocalDate.of(2025, 11, 28),
+                agora.minusDays(400),
+                listOf(
+                    DocumentoEstagio.pendente(Uuids.v7(), TipoDocumentoEstagio.TCE),
+                    DocumentoEstagio.pendente(Uuids.v7(), TipoDocumentoEstagio.RELATORIO_FINAL),
+                ),
+            ),
+        )
+        aprovarDocumento(
+            estagio,
+            TipoDocumentoEstagio.TCE,
+            "tce-lumina.pdf",
+            "TCE conferido com a empresa e com o plano de estágio.",
+            orientadorId,
+            agora.minusDays(390),
+        )
+        aprovarDocumento(
+            estagio,
+            TipoDocumentoEstagio.RELATORIO_FINAL,
+            "relatorio-final-lumina.pdf",
+            "Relatório final aprovado. Carga horária cumprida.",
+            orientadorId,
+            agora.minusDays(380),
+        )
+        estagio.encerrar(agora.minusDays(370))
+        estagioRepository.save(estagio)
+    }
+
+    private fun aprovarDocumento(
+        estagio: Estagio,
+        tipo: TipoDocumentoEstagio,
+        nome: String,
+        parecer: String,
+        autorId: UUID,
+        agora: OffsetDateTime,
+    ) {
+        val documento = estagio.documentos.first { it.tipo == tipo }
+        val key = StorageKey.estagioDocumento(estagio.id, documento.id).value
+        val pdf = DemoSeedCatalog.pdfDemo("$nome - ${estagio.empresa}")
+        estagio.enviarDocumento(tipo, nome, "application/pdf", pdf, key, agora)
+        objectStoragePort.putObject(key, "application/pdf", pdf)
+        estagio.emitirParecer(documento.id, "APROVAR", parecer, autorId, Uuids.v7(), agora)
     }
 
     /** Fila de revisão do membro COE: estágio já atribuído, TCE enviado, relatório final ainda não enviado. */

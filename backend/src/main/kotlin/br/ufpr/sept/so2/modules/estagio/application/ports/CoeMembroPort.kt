@@ -10,4 +10,6 @@ interface CoeMembroPort {
     fun ehMembro(usuarioId: UUID, cursoId: UUID): Boolean
 
     fun adicionarSeAusente(cursoId: UUID, usuarioId: UUID)
+
+    fun removerSePresente(cursoId: UUID, usuarioId: UUID)
 }

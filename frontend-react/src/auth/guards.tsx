@@ -1,6 +1,7 @@
 import { Navigate, Outlet, useLocation } from 'react-router-dom'
-import { inicioDaSessao, rotaBloqueada } from './portal'
 import { useAuth } from './AuthContext'
+import { inicioDaSessao, rotaBloqueada } from './portal'
+import { saidaVoluntaria } from './saida'
 
 export function RequireAuth() {
   const { status, mustChangePassword, links } = useAuth()
@@ -18,6 +19,9 @@ export function RequireAuth() {
     const deliberarComToken =
       Boolean(token) && /\/solicitacoes\/[^/]+\/deliberar$/.test(location.pathname)
     if (!deliberarComToken) {
+      if (saidaVoluntaria()) {
+        return <Navigate to="/login" replace />
+      }
       return (
         <Navigate
           to="/login"

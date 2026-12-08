@@ -9,4 +9,6 @@ interface CoeMembroJpaRepository : JpaRepository<CoeMembroJpaEntity, CoeMembroId
     fun findByIdCursoIn(cursoIds: Collection<UUID>): List<CoeMembroJpaEntity>
 
     fun existsByIdCursoAndIdUsuario(idCurso: UUID, idUsuario: UUID): Boolean
+
+    fun deleteByIdCursoAndIdUsuario(idCurso: UUID, idUsuario: UUID)
 }

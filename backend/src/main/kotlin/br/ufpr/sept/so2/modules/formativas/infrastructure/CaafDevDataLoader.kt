@@ -29,8 +29,8 @@ import java.util.UUID
 
 /**
  * Pool CAAF do TADS e formativas da demo, todas ancoradas em eventos reais do seed de presença:
- * - aluno principal: APROVADA (com certificado emitido pelo sistema), PENDENTE_CONFIRMACAO e
- *   INDEFERIDA (comprovante);
+ * - aluno principal: duas APROVADA com certificado (Semana de Tecnologia e Acessibilidade Web),
+ *   PENDENTE_CONFIRMACAO e INDEFERIDA (comprovante);
  * - colegas: duas formativas AGUARDANDO_CAAF por presença validada (elegíveis a lote).
  */
 @Component
@@ -75,7 +75,8 @@ class CaafDevDataLoader(
         }
         val agora = OffsetDateTime.now()
 
-        aprovadaComCertificado(principal, revisor.id, agora)
+        aprovadaComCertificado(principal, revisor.id, agora, DemoSeedCatalog.EVENTO_CONCLUIDO)
+        aprovadaComCertificado(principal, revisor.id, agora, DemoSeedCatalog.EVENTO_CERTIFICADO_VERIFICAR)
         pendenteDeConfirmacao(principal, agora)
         indeferidaPorComprovante(principal, curso.id, revisor.id, agora)
 
@@ -93,8 +94,8 @@ class CaafDevDataLoader(
         LOG.info("Pool CAAF e formativas da demo prontos (TADS, CAAF {} e {}).", DemoSeedCatalog.CAAF_1.email, DemoSeedCatalog.CAAF_2.email)
     }
 
-    private fun aprovadaComCertificado(aluno: Aluno, revisorId: UUID, agora: OffsetDateTime) {
-        val evento = eventoPorTitulo(DemoSeedCatalog.EVENTO_CONCLUIDO) ?: return
+    private fun aprovadaComCertificado(aluno: Aluno, revisorId: UUID, agora: OffsetDateTime, tituloEvento: String) {
+        val evento = eventoPorTitulo(tituloEvento) ?: return
         val formativa = garantirViaPresenca(aluno, evento, agora, confirmar = true) ?: return
         if (formativa.estado == FormativaEstado.AGUARDANDO_CAAF) {
             formativa.aprovar(

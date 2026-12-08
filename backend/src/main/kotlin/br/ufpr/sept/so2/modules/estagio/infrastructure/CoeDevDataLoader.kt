@@ -21,8 +21,10 @@ import java.time.LocalDate
 import java.time.OffsetDateTime
 
 /**
- * Pool COE do TADS: membros (professora + membro COE dedicado) e um estágio ABERTO sem orientador
- * de OUTRO aluno (o aluno principal já tem estágio orientado em `EstagioDevDataLoader`).
+ * Pool COE do TADS: só o membro dedicado (`sergio.tavares`) e um estágio ABERTO sem orientador
+ * de outro aluno (o aluno principal já tem estágio orientado em `EstagioDevDataLoader`).
+ * A professora do TADS orienta, mas não entra na comissão. O seed também desfaz esse vínculo
+ * se uma subida anterior a tiver gravado.
  */
 @Component
 @Profile("dev")
@@ -45,10 +47,11 @@ class CoeDevDataLoader(
             LOG.warn("Seed COE ignorado: curso TADS ausente.")
             return
         }
-        listOf(DemoSeedCatalog.PROFESSORA_TADS.email, DemoSeedCatalog.COE.email).forEach { email ->
-            usuarioRepository.findByEmail(email).ifPresent { usuario ->
-                coeMembroPort.adicionarSeAusente(curso.id, usuario.id)
-            }
+        usuarioRepository.findByEmail(DemoSeedCatalog.PROFESSORA_TADS.email).ifPresent { professora ->
+            coeMembroPort.removerSePresente(curso.id, professora.id)
+        }
+        usuarioRepository.findByEmail(DemoSeedCatalog.COE.email).ifPresent { membro ->
+            coeMembroPort.adicionarSeAusente(curso.id, membro.id)
         }
         val aluno = alunoRepository.findByGrr(DemoSeedCatalog.ALUNO_COE.grr).orElse(null)
         if (aluno == null) {

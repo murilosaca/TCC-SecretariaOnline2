@@ -190,6 +190,8 @@ private class FakeMembros(
         cursoId in vinculos[usuarioId].orEmpty()
 
     override fun adicionarSeAusente(cursoId: UUID, usuarioId: UUID) = Unit
+
+    override fun removerSePresente(cursoId: UUID, usuarioId: UUID) = Unit
 }
 
 private class FakeAutor : AutorEstagioPort {

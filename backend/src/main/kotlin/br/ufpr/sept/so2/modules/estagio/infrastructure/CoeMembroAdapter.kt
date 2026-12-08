@@ -42,4 +42,12 @@ class CoeMembroAdapter(
             },
         )
     }
+
+    @Transactional
+    override fun removerSePresente(cursoId: UUID, usuarioId: UUID) {
+        if (!jpaRepository.existsByIdCursoAndIdUsuario(cursoId, usuarioId)) {
+            return
+        }
+        jpaRepository.deleteByIdCursoAndIdUsuario(cursoId, usuarioId)
+    }
 }

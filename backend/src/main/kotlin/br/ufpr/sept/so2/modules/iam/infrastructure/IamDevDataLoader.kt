@@ -92,7 +92,7 @@ class IamDevDataLoader(
             }
             folha.append("  ").append(pessoa.nome).append(extra)
         }
-        linha("Professora + Coord. TADS", DemoSeedCatalog.PROFESSORA_TADS, " (orientadora, membro COE e CAAF)")
+        linha("Professora + Coord. TADS", DemoSeedCatalog.PROFESSORA_TADS, " (orientadora e membro CAAF)")
         linha("Coordenador GI", DemoSeedCatalog.COORDENADOR_GI)
         linha("Secretaria (TADS + GI)", DemoSeedCatalog.SECRETARIA)
         linha("Admin", DemoSeedCatalog.ADMIN)

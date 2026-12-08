@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, act } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
+import { limparSaidaVoluntaria, saidaVoluntaria } from '../auth/saida'
 import type { HateoasLinks } from '../models/academico'
 import { AppLayout } from './AppLayout'
 
@@ -482,6 +483,14 @@ describe('AppLayout', () => {
       await new Promise((resolver) => setTimeout(resolver, 0))
     })
     expect(screen.queryByRole('dialog', { name: 'Busca global' })).toBeNull()
+  })
+
+  it('Sair marca a saída para o próximo login abrir no início', () => {
+    limparSaidaVoluntaria()
+    renderNav({ inicio: '/inicio', suporte: '/suporte' })
+    fireEvent.click(screen.getByRole('button', { name: 'Sair' }))
+    expect(saidaVoluntaria()).toBe(true)
+    expect(auth.logout).toHaveBeenCalled()
   })
 
   it('some a nav no primeiro acesso', () => {

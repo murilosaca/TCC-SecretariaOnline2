@@ -25,7 +25,6 @@ object MenuLinks {
         }
         if (caps.contains("request.view_curso")) {
             links["fila-solicitacoes"] = "/solicitacoes"
-            links["atrasados"] = "/secretaria/atrasados"
         }
         if (caps.contains("request.internal_open")) {
             links["nova-interna"] = "/solicitacoes/nova"

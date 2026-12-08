@@ -4,6 +4,8 @@ import type { HateoasLinks } from '../models/academico'
 type Props = {
   links?: HateoasLinks
   pending?: boolean
+  /** PIN único já visível: o clique troca o código, não abre a janela. */
+  pinVisivel?: boolean
   onAbrirJanela?: () => void
   onAbrirJanelaSaida?: () => void
   onRenovarQr?: () => void
@@ -13,6 +15,7 @@ type Props = {
 export function HostActionBar({
   links,
   pending,
+  pinVisivel = false,
   onAbrirJanela,
   onAbrirJanelaSaida,
   onRenovarQr,
@@ -30,7 +33,7 @@ export function HostActionBar({
     <div className="wizard-actions">
       {podeAbrir && (
         <button type="button" onClick={onAbrirJanela} disabled={pending}>
-          Abrir janela de entrada
+          {pinVisivel ? 'Trocar PIN' : 'Abrir janela de entrada'}
         </button>
       )}
       {podeAbrirSaida && (

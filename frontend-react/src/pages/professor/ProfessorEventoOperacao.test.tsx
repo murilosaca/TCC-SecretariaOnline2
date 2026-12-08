@@ -72,6 +72,18 @@ describe('ProfessorEventoOperacao', () => {
     expect(screen.getByText('2 presentes')).toBeTruthy()
   })
 
+  it('com o PIN já visível o botão troca o código', async () => {
+    vi.mocked(eventosApi.sessaoHost).mockResolvedValue(
+      sessao({
+        pin: '879186',
+        attendanceMode: 'SECRET_SINGLE',
+        _links: { 'abrir-janela-entrada': '/events/e1/attendance/windows/entry' },
+      }),
+    )
+    renderPainel()
+    expect(await screen.findByRole('button', { name: 'Trocar PIN' })).toBeTruthy()
+  })
+
   it('com pin 123456 pede para ditar o código e mostra 1 presente', async () => {
     vi.mocked(eventosApi.sessaoHost).mockResolvedValue(sessao({ pin: '123456', presentes: 1 }))
     renderPainel()

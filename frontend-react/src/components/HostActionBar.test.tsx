@@ -18,6 +18,17 @@ describe('HostActionBar', () => {
     expect(screen.getByRole('button', { name: 'Abrir janela de entrada' })).toBeTruthy()
   })
 
+  it('com o PIN já na tela o botão passa a ser Trocar PIN', () => {
+    render(
+      <HostActionBar
+        pinVisivel
+        links={{ 'abrir-janela-entrada': '/events/1/attendance/windows/entry' }}
+      />,
+    )
+    expect(screen.getByRole('button', { name: 'Trocar PIN' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Abrir janela de entrada' })).toBeNull()
+  })
+
   it('mostra saída e renovar QR só pelos _links', () => {
     render(
       <HostActionBar

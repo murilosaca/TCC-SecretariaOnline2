@@ -55,7 +55,6 @@ const NAV_GRUPOS: NavGrupo[] = [
       { rel: 'autorizacoes-imagem', label: 'Autorizações de imagem' },
       { rel: 'fila-solicitacoes', label: 'Fila de solicitações' },
       { rel: 'nova-interna', label: 'Nova interna' },
-      { rel: 'atrasados', label: 'Solicitações atrasadas' },
     ],
   },
   {

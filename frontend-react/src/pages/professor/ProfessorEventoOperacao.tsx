@@ -189,6 +189,7 @@ function Painel({
       <HostActionBar
         links={sessao._links}
         pending={pending}
+        pinVisivel={!qr && Boolean(sessao.pin)}
         onAbrirJanela={onAbrir}
         onAbrirJanelaSaida={onAbrirSaida}
         onRenovarQr={onRenovar}

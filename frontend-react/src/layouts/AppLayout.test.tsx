@@ -116,7 +116,6 @@ describe('AppLayout', () => {
       'tccs-revisao': '/tccs?to=me',
       'fila-solicitacoes': '/solicitacoes',
       'nova-interna': '/solicitacoes/nova',
-      atrasados: '/secretaria/atrasados',
       atendimentos: '/secretaria/atendimentos',
       'autorizacoes-imagem': '/secretaria/autorizacoes-imagem',
       alunos: '/secretaria/alunos',
@@ -151,7 +150,6 @@ describe('AppLayout', () => {
       'Autorizações de imagem',
       'Fila de solicitações',
       'Nova interna',
-      'Solicitações atrasadas',
     ])
 
     expandir('Gestão')
@@ -428,7 +426,6 @@ describe('AppLayout', () => {
       cursos: '/secretaria/cursos',
       estatisticas: '/secretaria/estatisticas',
       'fila-solicitacoes': '/solicitacoes',
-      atrasados: '/secretaria/atrasados',
       contato: '/contato',
     })
     expandir('Gestão')
@@ -439,9 +436,7 @@ describe('AppLayout', () => {
     expect(screen.getByRole('link', { name: 'Fila de solicitações' }).getAttribute('href')).toBe(
       '/solicitacoes',
     )
-    expect(screen.getByRole('link', { name: 'Solicitações atrasadas' }).getAttribute('href')).toBe(
-      '/secretaria/atrasados',
-    )
+    expect(screen.queryByText('Solicitações atrasadas')).toBeNull()
     expect(screen.queryByText('Relatórios')).toBeNull()
   })
 

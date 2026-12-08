@@ -21,7 +21,7 @@ import java.time.OffsetDateTime
 import java.time.ZoneOffset
 
 /**
- * Diplomas da demo: egressa 1 com diploma PENDENTE (aguardando entrega) e egresso 2 com diploma
+ * Diplomas da demo: egressa 1 com diploma registrado e PDF para download, e egresso 2 com diploma
  * ENTREGUE (retirada presencial, PDF anexado).
  */
 @Component
@@ -45,21 +45,28 @@ class DiplomaDevDataLoader(
             ?.id
 
         val pendente = alunoRepository.findByGrr(DemoSeedCatalog.EGRESSA_1.grr).orElse(null)
-        if (pendente != null && !diplomaRepository.existsByAluno(pendente.id)) {
-            diplomaRepository.save(
-                Diploma.registrar(
-                    Uuids.v7(),
-                    pendente.id,
-                    pendente.idCurso,
-                    periodoColacaoPendente,
-                    "TADS-2025-0187",
-                    LocalDate.of(2025, 7, 11).atTime(14, 0).atOffset(ZoneOffset.of("-03:00")),
-                    "L-14",
-                    "F-212",
-                    "TADS 2025/1",
-                    agora,
-                ),
-            )
+        if (pendente != null) {
+            val diploma = diplomaRepository.findByAluno(pendente.id)
+                ?: diplomaRepository.save(
+                    Diploma.registrar(
+                        Uuids.v7(),
+                        pendente.id,
+                        pendente.idCurso,
+                        periodoColacaoPendente,
+                        "TADS-2025-0187",
+                        LocalDate.of(2025, 7, 11).atTime(14, 0).atOffset(ZoneOffset.of("-03:00")),
+                        "L-14",
+                        "F-212",
+                        "TADS 2025/1",
+                        agora,
+                    ),
+                )
+            if (!diploma.temPdf()) {
+                val chave = StorageKey.diploma(diploma.id).value
+                objectStoragePort.putObject(chave, "application/pdf", DemoSeedCatalog.pdfDemo("Diploma TADS-2025-0187"))
+                diploma.anexarPdf(chave, agora)
+                diplomaRepository.save(diploma)
+            }
         }
 
         val entregue = alunoRepository.findByGrr(DemoSeedCatalog.EGRESSO_2.grr).orElse(null)
@@ -86,7 +93,7 @@ class DiplomaDevDataLoader(
             )
             diplomaRepository.save(diploma)
         }
-        LOG.info("Diplomas da demo prontos (egressa 1 PENDENTE, egresso 2 ENTREGUE).")
+        LOG.info("Diplomas da demo prontos (egressa 1 com PDF, egresso 2 ENTREGUE).")
     }
 
     companion object {

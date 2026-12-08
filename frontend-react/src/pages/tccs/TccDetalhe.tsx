@@ -7,7 +7,7 @@ import { useAuth } from '../../auth/AuthContext'
 import { useActions } from '../../hooks/useActions'
 import { dataBr, entregaProxima, rotuloEstadoTcc, rotuloPapelBanca, rotuloResultadoTcc } from '../../lib/tcc'
 
-const PARECER_MIN = 20
+const PARECER_MIN = 1
 
 export function TccDetalhe() {
   const { id = '' } = useParams()
@@ -225,7 +225,7 @@ export function TccDetalhe() {
                 <textarea value={parecer} onChange={(event) => setParecer(event.target.value)} rows={4} required />
               </label>
               <div className="action-bar">
-                <button type="button" onClick={() => onAvaliar('APROVAR')} disabled={pending || parecer.trim().length === 0}>
+                <button type="button" onClick={() => onAvaliar('APROVAR')} disabled={pending || parecer.trim().length < PARECER_MIN}>
                   Aprovar
                 </button>
                 <button

@@ -24,7 +24,8 @@ import java.time.OffsetDateTime
 
 /**
  * Estágio do aluno principal: orientada pela professora do TADS, TCE já enviado (aguardando parecer)
- * e RELATORIO_FINAL ainda PENDENTE. O pool COE (estágio sem orientador) é do `CoeDevDataLoader`.
+ * e RELATORIO_FINAL ainda PENDENTE. O membro COE recebe outro estágio já atribuído, com TCE
+ * aguardando parecer, para a fila de revisão. O pool sem orientador é do `CoeDevDataLoader`.
  */
 @Component
 @Profile("dev")
@@ -78,7 +79,45 @@ class EstagioDevDataLoader(
             objectStoragePort.putObject(key, "application/pdf", pdf)
             estagioRepository.save(estagio)
         }
+        garantirRevisaoCoe(agora)
         LOG.info("Estágio da demo pronto (aluno principal, TCE enviado, RELATORIO_FINAL pendente).")
+    }
+
+    /** Fila de revisão do membro COE: estágio já atribuído, TCE enviado, relatório final ainda não enviado. */
+    private fun garantirRevisaoCoe(agora: OffsetDateTime) {
+        val aluno = alunoRepository.findByGrr(DemoSeedCatalog.ALUNA_ISABELA.grr).orElse(null)
+        val orientador = usuarioRepository.findByEmail(DemoSeedCatalog.COE.email).orElse(null)
+        if (aluno == null || orientador == null) {
+            LOG.warn("Seed de revisão COE ignorado: aluna ou membro COE ausente.")
+            return
+        }
+        if (estagioRepository.existsByAluno(aluno.id)) {
+            return
+        }
+        val estagio = estagioRepository.save(
+            Estagio.abrir(
+                Uuids.v7(),
+                aluno.id,
+                aluno.idCurso,
+                orientador.id,
+                DemoSeedCatalog.EMPRESA_ESTAGIO_REVISAO_COE,
+                DemoSeedCatalog.SUPERVISOR_ESTAGIO_REVISAO_COE,
+                LocalDate.of(2026, 4, 6),
+                LocalDate.of(2026, 12, 18),
+                agora,
+                listOf(
+                    DocumentoEstagio.pendente(Uuids.v7(), TipoDocumentoEstagio.TCE),
+                    DocumentoEstagio.pendente(Uuids.v7(), TipoDocumentoEstagio.RELATORIO_FINAL),
+                ),
+            ),
+        )
+        val tce = estagio.documentos.first { it.tipo == TipoDocumentoEstagio.TCE }
+        val key = StorageKey.estagioDocumento(estagio.id, tce.id).value
+        val pdf = DemoSeedCatalog.pdfDemo("Termo de Compromisso de Estagio - ${aluno.grr.value}")
+        estagio.enviarDocumento(TipoDocumentoEstagio.TCE, "tce-assinado.pdf", "application/pdf", pdf, key, agora)
+        objectStoragePort.putObject(key, "application/pdf", pdf)
+        estagioRepository.save(estagio)
+        LOG.info("Revisão de estágios da COE pronta ({} orienta {}).", DemoSeedCatalog.COE.email, DemoSeedCatalog.ALUNA_ISABELA.nome)
     }
 
     companion object {

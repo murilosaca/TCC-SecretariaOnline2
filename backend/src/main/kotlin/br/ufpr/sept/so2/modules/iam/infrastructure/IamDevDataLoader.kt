@@ -42,7 +42,15 @@ class IamDevDataLoader(
         // Funcionários: login por e-mail institucional (sem GRR).
         val docente = CatalogoPapeis.uniao(CatalogoPapeis.professor, CatalogoPapeis.coordenador)
         val perfisDocente = listOf(CatalogoPapeis.PROFESSOR, CatalogoPapeis.COORDENADOR)
-        semear(DemoSeedCatalog.PROFESSORA_TADS, null, hash, true, agora, docente, perfisDocente)
+        semear(
+            DemoSeedCatalog.PROFESSORA_TADS,
+            null,
+            hash,
+            true,
+            agora,
+            CatalogoPapeis.uniao(docente, CatalogoPapeis.caaf),
+            perfisDocente,
+        )
         semear(DemoSeedCatalog.COORDENADOR_GI, null, hash, true, agora, docente, perfisDocente)
         semear(
             DemoSeedCatalog.SECRETARIA,
@@ -84,7 +92,7 @@ class IamDevDataLoader(
             }
             folha.append("  ").append(pessoa.nome).append(extra)
         }
-        linha("Professora + Coord. TADS", DemoSeedCatalog.PROFESSORA_TADS, " (orientadora, membro COE)")
+        linha("Professora + Coord. TADS", DemoSeedCatalog.PROFESSORA_TADS, " (orientadora, membro COE e CAAF)")
         linha("Coordenador GI", DemoSeedCatalog.COORDENADOR_GI)
         linha("Secretaria (TADS + GI)", DemoSeedCatalog.SECRETARIA)
         linha("Admin", DemoSeedCatalog.ADMIN)
@@ -204,7 +212,6 @@ class IamDevDataLoader(
         private val AUTHORITIES_COE: List<String> = listOf(
             "dashboard.view_own",
             "internship.review",
-            "communication.read",
             CatalogoPapeis.PERFIL,
         )
     }

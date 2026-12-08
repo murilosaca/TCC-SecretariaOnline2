@@ -17,14 +17,14 @@ class AvaliacaoTcc(
     val createdAt: OffsetDateTime,
 ) {
     companion object {
-        const val PARECER_MIN = 20
+        const val PARECER_MIN = 1
         const val PARECER_MAX = 2000
         private val NOTA_MAX = BigDecimal("10")
 
         fun validarTexto(acao: AcaoAvaliacaoTcc, parecer: String?): String {
             val limpo = parecer?.trim().orEmpty()
             if (acao.exigeParecerLongo() && limpo.length < PARECER_MIN) {
-                throw DadoInvalidoException("O parecer precisa ter no mínimo $PARECER_MIN caracteres.")
+                throw DadoInvalidoException("Informe o parecer.")
             }
             if (limpo.isEmpty()) {
                 throw DadoInvalidoException("Informe o parecer.")

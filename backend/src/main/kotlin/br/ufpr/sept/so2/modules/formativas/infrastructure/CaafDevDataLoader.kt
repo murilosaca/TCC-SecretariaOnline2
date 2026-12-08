@@ -58,7 +58,11 @@ class CaafDevDataLoader(
             LOG.warn("Seed CAAF ignorado: curso TADS ausente.")
             return
         }
-        listOf(DemoSeedCatalog.CAAF_1.email, DemoSeedCatalog.CAAF_2.email).forEach { email ->
+        listOf(
+            DemoSeedCatalog.CAAF_1.email,
+            DemoSeedCatalog.CAAF_2.email,
+            DemoSeedCatalog.PROFESSORA_TADS.email,
+        ).forEach { email ->
             usuarioRepository.findByEmail(email).ifPresent { usuario ->
                 comissaoMembroPort.adicionarSeAusente(curso.id, usuario.id, TipoComissao.CAAF)
             }
@@ -85,6 +89,7 @@ class CaafDevDataLoader(
                 garantirViaPresenca(aluno, evento, agora, confirmar = true)
             }
         }
+        horasConcluidasDaEgressa(curso.id, revisor.id, agora)
         LOG.info("Pool CAAF e formativas da demo prontos (TADS, CAAF {} e {}).", DemoSeedCatalog.CAAF_1.email, DemoSeedCatalog.CAAF_2.email)
     }
 
@@ -144,6 +149,35 @@ class CaafDevDataLoader(
         formativaRepository.save(formativa)
     }
 
+    /** Egressa do TADS concluiu as 120 h mínimas do curso; o painel soma só formativas APROVADA. */
+    private fun horasConcluidasDaEgressa(cursoId: UUID, revisorId: UUID, agora: OffsetDateTime) {
+        val aluna = alunoRepository.findByGrr(DemoSeedCatalog.EGRESSA_1.grr).orElse(null) ?: return
+        val tipo = tipoRepository.findByCursoENome(cursoId, TipoAtividadeDevDataLoader.TIPO_CURSO_EXTENSAO) ?: return
+        val jaExiste = formativaRepository.findByAluno(aluna.id, PageRequest.of(0, 100)).content
+            .any { it.titulo == TITULO_HORAS_EGRESSA }
+        if (jaExiste) {
+            return
+        }
+        val id = Uuids.v7()
+        val chave = "formativas/$id/comprovante.pdf"
+        objectStoragePort.putObject(chave, "application/pdf", DemoSeedCatalog.pdfDemo(TITULO_HORAS_EGRESSA))
+        val formativa = Formativa.viaComprovante(
+            id,
+            aluna.id,
+            tipo.id,
+            TITULO_HORAS_EGRESSA,
+            DemoSeedCatalog.HORAS_FORMATIVAS_TADS,
+            chave,
+            agora.minusDays(40),
+        )
+        formativa.aprovar(
+            "Carga horária formativa do curso reconhecida na colação.",
+            revisorId,
+            agora.minusDays(30),
+        )
+        formativaRepository.save(formativa)
+    }
+
     /** Cria a formativa de presença se ausente; `confirmar` leva o estado a AGUARDANDO_CAAF. */
     private fun garantirViaPresenca(
         aluno: Aluno,
@@ -178,6 +212,7 @@ class CaafDevDataLoader(
 
     companion object {
         private const val TITULO_INDEFERIDA = "Curso online de Python Avançado (certificado de terceiros)"
+        private const val TITULO_HORAS_EGRESSA = "Horas formativas concluídas no TADS"
         private val LOG = LoggerFactory.getLogger(CaafDevDataLoader::class.java)
     }
 }

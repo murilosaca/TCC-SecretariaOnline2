@@ -183,6 +183,8 @@ object DemoSeedCatalog {
     const val SUPERVISOR_ESTAGIO_PRINCIPAL = "Fábio Henrique Lopes"
     const val EMPRESA_ESTAGIO_COE = "Vértice Dados e Analytics S.A."
     const val SUPERVISOR_ESTAGIO_COE = "Juliana Amaral Vasconcelos"
+    const val EMPRESA_ESTAGIO_REVISAO_COE = "Nimbus Sistemas Educacionais Ltda"
+    const val SUPERVISOR_ESTAGIO_REVISAO_COE = "Renata Pires Albuquerque"
 
     const val TCC_TITULO_PRINCIPAL =
         "Plataforma web de secretaria acadêmica com trilha de auditoria para o SEPT/UFPR"

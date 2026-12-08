@@ -1,3 +1,5 @@
+import { rotuloEstadoSolicitacao } from '../lib/rotulos'
+
 type SerieLinha = {
   chave: string
   rotulo: string
@@ -91,7 +93,7 @@ export function SerieChart({ titulo, resumo, pontos, series, onSelect, seleciona
       </ul>
       {onSelect && (
         <button type="button" className="ghost" onClick={onSelect}>
-          {selecionado ? 'Ocultar drill-down' : 'Ver drill-down'}
+          {selecionado ? 'Ocultar detalhe' : 'Ver detalhe'}
         </button>
       )}
     </figure>
@@ -148,7 +150,7 @@ export function resumoSolicitacoesPorEstado(
     return 'Sem distribuição de estados no período.'
   }
   const topo = pontos.reduce((a, b) => (b.quantidade > a.quantidade ? b : a))
-  return `Estado predominante: ${topo.estado} (${topo.quantidade}).`
+  return `Estado predominante: ${rotuloEstadoSolicitacao(topo.estado)} (${topo.quantidade}).`
 }
 
 export function resumoPresencas(

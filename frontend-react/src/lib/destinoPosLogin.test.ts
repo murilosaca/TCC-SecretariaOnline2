@@ -6,15 +6,25 @@ describe('destinoPosLogin', () => {
     expect(destinoPosLogin(true, '/eventos/1/presenca')).toBe('/primeiro-acesso')
   })
 
-  it('volta para rota interna segura após login', () => {
-    expect(destinoPosLogin(false, '/eventos/abc/presenca')).toBe('/eventos/abc/presenca')
-    expect(destinoPosLogin(false, '/solicitacoes/abc/deliberar?token=jwt')).toBe(
-      '/solicitacoes/abc/deliberar?token=jwt',
+  it('volta para rota interna segura após login quando a sessão cobre o caminho', () => {
+    expect(destinoPosLogin(false, '/eventos/abc/presenca', { eventos: '/eventos' })).toBe(
+      '/eventos/abc/presenca',
     )
+    expect(
+      destinoPosLogin(false, '/solicitacoes/abc/deliberar?token=jwt', {
+        deliberar: '/solicitacoes?to=me',
+      }),
+    ).toBe('/solicitacoes/abc/deliberar?token=jwt')
+  })
+
+  it('não reabre a tela do aluno se a sessão nova não tem esse _link', () => {
+    const admin = { inicio: '/inicio', usuarios: '/admin/usuarios', perfil: '/perfil' }
+    expect(destinoPosLogin(false, '/eventos', admin)).toBe('/inicio')
+    expect(destinoPosLogin(false, '/eventos/abc/presenca', admin)).toBe('/inicio')
   })
 
   it('egresso cai no próprio início e ignora rota de aluno', () => {
-    const links = { 'egresso-inicio': '/egresso/inicio' }
+    const links = { 'egresso-inicio': '/egresso/inicio', contato: '/contato' }
     expect(destinoPosLogin(false, undefined, links)).toBe('/egresso/inicio')
     expect(destinoPosLogin(false, '/inicio', links)).toBe('/egresso/inicio')
     expect(destinoPosLogin(false, '/eventos/1/presenca', links)).toBe('/egresso/inicio')

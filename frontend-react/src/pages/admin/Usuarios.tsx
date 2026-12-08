@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { adminApi } from '../../api/admin'
@@ -19,6 +19,7 @@ export function Usuarios() {
   const [info, setInfo] = useState<string | null>(null)
   const [confirmReset, setConfirmReset] = useState<AdminUsuario | null>(null)
   const [confirmDesativar, setConfirmDesativar] = useState<AdminUsuario | null>(null)
+  const cancelarDesativarRef = useRef<HTMLButtonElement>(null)
 
   useEffect(() => {
     const t = window.setTimeout(() => setDebounced(termo.trim()), 300)
@@ -33,6 +34,16 @@ export function Usuarios() {
     setInfo(mensagem)
     navigate(location.pathname, { replace: true, state: null })
   }, [location.pathname, location.state, navigate])
+
+  useLayoutEffect(() => {
+    if (!confirmDesativar) return
+    cancelarDesativarRef.current?.focus()
+    function fechar(event: KeyboardEvent) {
+      if (event.key === 'Escape') setConfirmDesativar(null)
+    }
+    document.addEventListener('keydown', fechar)
+    return () => document.removeEventListener('keydown', fechar)
+  }, [confirmDesativar])
 
   const lista = useQuery({
     queryKey: ['admin-usuarios', debounced],
@@ -148,7 +159,7 @@ export function Usuarios() {
         <div className="modal-backdrop" role="presentation" onClick={() => setConfirmDesativar(null)}>
           <div
             className="panel confirm-modal"
-            role="dialog"
+            role="alertdialog"
             aria-modal="true"
             aria-labelledby="desativar-titulo"
             onClick={(event) => event.stopPropagation()}
@@ -158,7 +169,12 @@ export function Usuarios() {
               Desativar <strong>{confirmDesativar.nome}</strong>? Sessões ativas serão encerradas.
             </p>
             <div className="action-bar">
-              <button type="button" className="ghost" onClick={() => setConfirmDesativar(null)}>
+              <button
+                type="button"
+                className="ghost"
+                ref={cancelarDesativarRef}
+                onClick={() => setConfirmDesativar(null)}
+              >
                 Cancelar
               </button>
               <button
@@ -243,7 +259,7 @@ function UsuarioLinha({
               </button>
             )}
             {actions.can('desativar') && (
-              <button type="button" className="danger" onClick={onDesativar}>
+              <button type="button" className="ghost" onClick={onDesativar}>
                 Desativar
               </button>
             )}

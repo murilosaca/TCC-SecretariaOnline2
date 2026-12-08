@@ -67,12 +67,12 @@ describe('Atrasados', () => {
     renderPage()
     expect(await screen.findByText('PROT-2026-0009')).toBeTruthy()
     expect(listarFilaCurso).toHaveBeenCalledWith(
-      expect.objectContaining({ slaBreached: true, estado: 'TODOS' }),
+      expect.objectContaining({ slaBreached: true, estado: 'ABERTA' }),
     )
     expect(screen.queryByText(/100 primeiros/)).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Exportar' }))
     await waitFor(() => {
-      expect(exportarAtrasadosCsv).toHaveBeenCalledWith({ page: 0, size: 100 })
+      expect(exportarAtrasadosCsv).toHaveBeenCalledWith({ estado: 'ABERTA', page: 0, size: 100 })
     })
   })
 
@@ -108,10 +108,10 @@ describe('Atrasados', () => {
     expect(screen.getByRole('button', { name: 'Exportar' })).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Exportar' }))
     await waitFor(() => {
-      expect(exportarAtrasadosCsv).toHaveBeenCalledWith({ page: 0, size: 100 })
+      expect(exportarAtrasadosCsv).toHaveBeenCalledWith({ estado: 'ABERTA', page: 0, size: 100 })
     })
     expect(listarFilaCurso).toHaveBeenCalledWith(
-      expect.objectContaining({ slaBreached: true, estado: 'TODOS', page: 2 }),
+      expect.objectContaining({ slaBreached: true, estado: 'ABERTA', page: 2 }),
     )
   })
 })

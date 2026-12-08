@@ -162,6 +162,34 @@ class FilaCursoSolicitacaoIT {
     }
 
     @Test
+    fun atrasoNaoIncluiPedidoEncerrado() {
+        val aberta = abrir(EMAIL_ALUNO)
+        forcarAtraso(UUID.fromString(aberta))
+        val encerrada = abrir(EMAIL_ALUNO)
+        forcarAtraso(UUID.fromString(encerrada), "DELIBERADA")
+        val protocoloEncerrada = solicitacaoRepository.findById(UUID.fromString(encerrada)).orElseThrow().protocolo.valor
+        val tokenSec = usuariosIt.login(EMAIL_SEC)
+
+        mockMvc.perform(
+            get("/requests")
+                .param("slaBreached", "true")
+                .header("Authorization", "Bearer $tokenSec"),
+        )
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.content[*].id", hasItem(aberta)))
+            .andExpect(jsonPath("$.content[*].id", not(hasItem(encerrada))))
+
+        mockMvc.perform(
+            get("/requests")
+                .param("slaBreached", "true")
+                .param("format", "csv")
+                .header("Authorization", "Bearer $tokenSec"),
+        )
+            .andExpect(status().isOk)
+            .andExpect(content().string(not(containsString(protocoloEncerrada))))
+    }
+
+    @Test
     fun alunoNaoAcessaBulkNemRecebeDeliberadores() {
         abrir(EMAIL_ALUNO)
         val tokenAluno = usuariosIt.login(EMAIL_ALUNO)
@@ -195,7 +223,7 @@ class FilaCursoSolicitacaoIT {
         return ItJson.text(created.response.contentAsString, "id")
     }
 
-    private fun forcarAtraso(id: UUID) {
+    private fun forcarAtraso(id: UUID, estado: String? = null) {
         TransactionTemplate(transactionManager).executeWithoutResult {
             val atual = solicitacaoRepository.findById(id).orElseThrow()
             val atrasada = Solicitacao(
@@ -206,7 +234,7 @@ class FilaCursoSolicitacaoIT {
                 atual.tipoVersao,
                 atual.solicitanteId,
                 atual.protocolo,
-                atual.estado,
+                estado ?: atual.estado,
                 atual.payloadJson,
                 atual.formSchemaSnapshot,
                 atual.workflowSnapshot,

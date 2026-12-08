@@ -5,6 +5,7 @@ import { ApiError } from '../../api/client'
 import { comunicacoesApi, type FiltroComunicacao } from '../../api/comunicacoes'
 import { useAuth } from '../../auth/AuthContext'
 import { useActions } from '../../hooks/useActions'
+import { rotuloPrioridade } from '../../lib/rotulos'
 import type { BadgesComunicacao, ComunicacaoItem, TipoComunicacao } from '../../models/comunicacao'
 import { MarkdownPreview } from './MarkdownPreview'
 
@@ -200,7 +201,7 @@ function Linha({ item }: { item: ComunicacaoItem }) {
         <span className="sr-only">{ROTULO_TIPO[item.tipo]}</span>
         <span className="comunicacao-titulo">{item.titulo}</span>
         <time dateTime={item.data}>{data}</time>
-        <span className={`badge prioridade-${item.prioridade.toLowerCase()}`}>{item.prioridade}</span>
+        <span className={`badge prioridade-${item.prioridade.toLowerCase()}`}>{rotuloPrioridade(item.prioridade)}</span>
         {!lidaLocal && <span className="unread-dot" aria-hidden="true" />}
       </button>
       {aberto && <MarkdownPreview texto={item.corpo} />}

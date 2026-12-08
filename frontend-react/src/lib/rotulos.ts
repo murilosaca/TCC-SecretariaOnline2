@@ -10,10 +10,12 @@ const ROTULOS: Record<string, string> = {
   CONCLUIDA: 'Concluída',
   CRIADA: 'Criada',
   TRANSICAO: 'Transição',
+  ATRIBUICAO: 'Atribuição',
   // Eventos / presença
   AGENDADO: 'Agendado',
   EM_ANDAMENTO: 'Em andamento',
   CONCLUIDO: 'Concluído',
+  CANCELADO: 'Cancelado',
   PENDENTE: 'Pendente',
   PARCIAL: 'Parcial',
   COMPLETA: 'Completa',
@@ -34,6 +36,15 @@ const ROTULOS: Record<string, string> = {
   ATRASADO: 'Atrasado',
   NO_PRAZO: 'No prazo',
   TODOS: 'Todos',
+  // Jobs e tipos
+  PENDING: 'Pendente',
+  PROCESSING: 'Processando',
+  SENT: 'Enviado',
+  FAILED: 'Falhou',
+  DEAD: 'Encerrado',
+  FALHOU: 'Falhou',
+  DRAFT: 'Rascunho',
+  PUBLISHED: 'Publicado',
 }
 
 /**
@@ -49,4 +60,46 @@ export function rotuloCodigo(codigo: string | null | undefined): string {
     return conhecido
   }
   return codigo.replaceAll('_', ' ')
+}
+
+export function rotuloEstadoSolicitacao(codigo: string): string {
+  return rotuloCodigo(codigo)
+}
+
+export function rotuloSla(codigo: string): string {
+  return rotuloCodigo(codigo)
+}
+
+export function rotuloEstadoEvento(codigo: string): string {
+  return rotuloCodigo(codigo)
+}
+
+export function rotuloPresencaAluno(codigo: string): string {
+  return rotuloCodigo(codigo)
+}
+
+export function rotuloModoPresenca(codigo: string): string {
+  return rotuloCodigo(codigo)
+}
+
+export function rotuloStatusJob(codigo: string): string {
+  return rotuloCodigo(codigo)
+}
+
+export function rotuloStatusTipo(codigo: string): string {
+  return rotuloCodigo(codigo)
+}
+
+export function rotuloTipoEventoSolicitacao(codigo: string): string {
+  return rotuloCodigo(codigo)
+}
+
+export function rotuloPrioridade(codigo: string): string {
+  const prioridades: Record<string, string> = {
+    CRITICAL: 'Crítica',
+    HIGH: 'Alta',
+    MEDIUM: 'Média',
+    LOW: 'Baixa',
+  }
+  return prioridades[codigo] ?? rotuloCodigo(codigo)
 }

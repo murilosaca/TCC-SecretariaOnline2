@@ -75,7 +75,7 @@ export function Calendarios() {
     <section className="page">
       <header className="page-head">
         <h1>Calendário acadêmico</h1>
-        <p>Períodos letivos sem sobreposição (RF-F5-004-c / F5.9). Eventos semânticos ainda não entram nesta fundação.</p>
+        <p>Períodos letivos sem sobreposição de datas.</p>
       </header>
       {vigenteAusente && (
         <div className="banner danger" role="status">

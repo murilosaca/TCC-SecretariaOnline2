@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { ApiError } from '../../api/client'
 import { comunicacoesApi } from '../../api/comunicacoes'
+import { rotuloPrioridade } from '../../lib/rotulos'
 import type { PrioridadeComunicacao } from '../../models/comunicacao'
 import { MarkdownPreview } from './MarkdownPreview'
 import { MarkdownToolbar } from './MarkdownToolbar'
@@ -143,7 +144,7 @@ export function PublicarComunicado() {
             <select value={prioridade} onChange={(event) => setPrioridade(event.target.value as PrioridadeComunicacao)}>
               {PRIORIDADES.map((item) => (
                 <option key={item} value={item}>
-                  {item}
+                  {rotuloPrioridade(item)}
                 </option>
               ))}
             </select>

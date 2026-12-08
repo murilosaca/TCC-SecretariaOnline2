@@ -51,11 +51,12 @@ export const solicitacoesApi = {
       size: filtros.size ?? 20,
     }),
   exportarAtrasadosCsv: (
-    filtros: { page?: number; size?: number } = {},
+    filtros: { estado?: string; page?: number; size?: number } = {},
   ) =>
     api.getBlob(
       `/requests${qs({
         slaBreached: true,
+        estado: filtros.estado ?? 'ABERTA',
         format: 'csv',
         page: filtros.page ?? 0,
         size: filtros.size ?? 100,

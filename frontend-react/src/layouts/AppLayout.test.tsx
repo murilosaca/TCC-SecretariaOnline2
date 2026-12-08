@@ -1,4 +1,5 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { fireEvent, render, screen, act } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
 import type { HateoasLinks } from '../models/academico'
@@ -21,10 +22,13 @@ vi.mock('../auth/AuthContext', () => ({
 function renderNav(links: HateoasLinks, mustChangePassword = false, initialPath = '/') {
   auth.links = links
   auth.mustChangePassword = mustChangePassword
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return render(
-    <MemoryRouter initialEntries={[initialPath]}>
-      <AppLayout />
-    </MemoryRouter>,
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={[initialPath]}>
+        <AppLayout />
+      </MemoryRouter>
+    </QueryClientProvider>,
   )
 }
 
@@ -456,6 +460,28 @@ describe('AppLayout', () => {
     expect(screen.queryByText('Estágios')).toBeNull()
     expect(screen.queryByText('TCCs')).toBeNull()
     expect(screen.queryByText('Eventos')).toBeNull()
+  })
+
+  it('fecha a busca ao clicar fora e no voltar, sem reabrir', async () => {
+    renderNav({ inicio: '/inicio' })
+    fireEvent.focus(screen.getByLabelText('Abrir busca global'))
+    expect(screen.getByRole('dialog', { name: 'Busca global' })).toBeTruthy()
+
+    const fundo = document.querySelector('.command-palette') as HTMLElement
+    fireEvent.pointerDown(fundo)
+    expect(screen.queryByRole('dialog', { name: 'Busca global' })).toBeNull()
+
+    fireEvent.focus(screen.getByLabelText('Abrir busca global'))
+    await act(async () => {
+      await new Promise((resolver) => setTimeout(resolver, 0))
+    })
+    expect(screen.getByRole('dialog', { name: 'Busca global' })).toBeTruthy()
+    await act(async () => {
+      window.history.back()
+      await new Promise((resolver) => setTimeout(resolver, 0))
+      await new Promise((resolver) => setTimeout(resolver, 0))
+    })
+    expect(screen.queryByRole('dialog', { name: 'Busca global' })).toBeNull()
   })
 
   it('some a nav no primeiro acesso', () => {

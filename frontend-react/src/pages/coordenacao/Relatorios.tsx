@@ -299,7 +299,7 @@ function DrillDownCarga({
 }) {
   return (
     <section className="stack" aria-labelledby="drill-titulo">
-      <h2 id="drill-titulo">Drill-down · carga por deliberador</h2>
+      <h2 id="drill-titulo">Detalhe · carga por deliberador</h2>
       {total === 0 ? (
         <p className="empty">Sem deliberações no período.</p>
       ) : (

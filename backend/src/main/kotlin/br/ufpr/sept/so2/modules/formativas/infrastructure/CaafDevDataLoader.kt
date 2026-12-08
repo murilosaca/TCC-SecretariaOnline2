@@ -2,15 +2,21 @@ package br.ufpr.sept.so2.modules.formativas.infrastructure
 
 import br.ufpr.sept.so2.modules.academico.application.ports.AlunoRepository
 import br.ufpr.sept.so2.modules.academico.application.ports.CursoRepository
-import br.ufpr.sept.so2.modules.academico.infrastructure.AcademicoDevDataLoader
+import br.ufpr.sept.so2.modules.academico.domain.Aluno
+import br.ufpr.sept.so2.modules.arquivos.application.ports.ObjectStoragePort
+import br.ufpr.sept.so2.modules.certificados.application.ports.CertificadoPorFormativaPort
 import br.ufpr.sept.so2.modules.formativas.application.ports.ComissaoMembroPort
 import br.ufpr.sept.so2.modules.formativas.application.ports.FormativaRepository
+import br.ufpr.sept.so2.modules.formativas.application.ports.TipoAtividadeFormativaRepository
 import br.ufpr.sept.so2.modules.formativas.domain.Formativa
 import br.ufpr.sept.so2.modules.formativas.domain.FormativaEstado
 import br.ufpr.sept.so2.modules.formativas.domain.TipoComissao
 import br.ufpr.sept.so2.modules.iam.application.ports.UsuarioRepository
 import br.ufpr.sept.so2.modules.iam.infrastructure.IamProperties
+import br.ufpr.sept.so2.modules.presenca.application.ports.EventoRepository
+import br.ufpr.sept.so2.modules.presenca.domain.Evento
 import br.ufpr.sept.so2.shared.infrastructure.Uuids
+import br.ufpr.sept.so2.shared.infrastructure.seed.DemoSeedCatalog
 import org.slf4j.LoggerFactory
 import org.springframework.boot.ApplicationArguments
 import org.springframework.boot.ApplicationRunner
@@ -21,6 +27,12 @@ import org.springframework.stereotype.Component
 import java.time.OffsetDateTime
 import java.util.UUID
 
+/**
+ * Pool CAAF do TADS e formativas da demo, todas ancoradas em eventos reais do seed de presença:
+ * - aluno principal: APROVADA (com certificado emitido pelo sistema), PENDENTE_CONFIRMACAO e
+ *   INDEFERIDA (comprovante);
+ * - colegas: duas formativas AGUARDANDO_CAAF por presença validada (elegíveis a lote).
+ */
 @Component
 @Profile("dev")
 @Order(26)
@@ -29,65 +41,143 @@ class CaafDevDataLoader(
     private val cursoRepository: CursoRepository,
     private val alunoRepository: AlunoRepository,
     private val usuarioRepository: UsuarioRepository,
+    private val eventoRepository: EventoRepository,
     private val comissaoMembroPort: ComissaoMembroPort,
     private val formativaRepository: FormativaRepository,
+    private val tipoRepository: TipoAtividadeFormativaRepository,
+    private val certificadoPorFormativaPort: CertificadoPorFormativaPort,
+    private val objectStoragePort: ObjectStoragePort,
 ) : ApplicationRunner {
 
     override fun run(args: ApplicationArguments) {
         if (!properties.seed.enabled) {
             return
         }
-        val curso = cursoRepository.findByCodigo(AcademicoDevDataLoader.CODIGO_TADS).orElse(null)
+        val curso = cursoRepository.findByCodigo(DemoSeedCatalog.CODIGO_TADS).orElse(null)
         if (curso == null) {
             LOG.warn("Seed CAAF ignorado: curso TADS ausente.")
             return
         }
-        listOf(EMAIL_CAAF, EMAIL_COLEGA).forEach { email ->
+        listOf(DemoSeedCatalog.CAAF_1.email, DemoSeedCatalog.CAAF_2.email).forEach { email ->
             usuarioRepository.findByEmail(email).ifPresent { usuario ->
                 comissaoMembroPort.adicionarSeAusente(curso.id, usuario.id, TipoComissao.CAAF)
             }
         }
-        val aluno = alunoRepository.findByGrr(GRR_ALUNO).orElse(null)
-        if (aluno == null) {
-            LOG.warn("Seed do pool CAAF sem formativa: aluno de desenvolvimento ausente.")
-            return
-        }
-        val jaHaPool = formativaRepository.findByEstado(
-            FormativaEstado.AGUARDANDO_CAAF,
-            PageRequest.of(0, 1),
-        ).hasContent()
-        if (jaHaPool) {
-            LOG.info("Pool CAAF de desenvolvimento pronto (TADS, caaf.dev membro).")
+        val revisor = usuarioRepository.findByEmail(DemoSeedCatalog.CAAF_1.email).orElse(null)
+        val principal = alunoRepository.findByGrr(DemoSeedCatalog.ALUNO_PRINCIPAL.grr).orElse(null)
+        if (revisor == null || principal == null) {
+            LOG.warn("Seed de formativas ignorado: revisor CAAF ou aluno principal ausente.")
             return
         }
         val agora = OffsetDateTime.now()
+
+        aprovadaComCertificado(principal, revisor.id, agora)
+        pendenteDeConfirmacao(principal, agora)
+        indeferidaPorComprovante(principal, curso.id, revisor.id, agora)
+
         listOf(
-            EVENTO_POOL_1 to "Pool CAAF SEPT — oficina com presença",
-            EVENTO_POOL_2 to "Pool CAAF SEPT — palestra com presença",
-        ).forEach { (eventoId, titulo) ->
-            if (formativaRepository.findByEventoAndAluno(eventoId, aluno.id) != null) {
-                return@forEach
+            DemoSeedCatalog.ALUNA_COLEGA to DemoSeedCatalog.EVENTO_CONCLUIDO,
+            DemoSeedCatalog.ALUNA_CAMILA to DemoSeedCatalog.EVENTO_CONCLUIDO_LGPD,
+        ).forEach { (demo, tituloEvento) ->
+            val aluno = alunoRepository.findByGrr(demo.grr).orElse(null)
+            val evento = eventoPorTitulo(tituloEvento)
+            if (aluno != null && evento != null) {
+                garantirViaPresenca(aluno, evento, agora, confirmar = true)
             }
-            val formativa = Formativa.viaPresenca(
-                Uuids.v7(),
-                aluno.id,
-                eventoId,
-                titulo,
-                4,
-                agora,
-            )
-            formativa.confirmar(agora)
-            formativaRepository.save(formativa)
         }
-        LOG.info("Pool CAAF de desenvolvimento pronto (TADS, formativas AGUARDANDO_CAAF).")
+        LOG.info("Pool CAAF e formativas da demo prontos (TADS, CAAF {} e {}).", DemoSeedCatalog.CAAF_1.email, DemoSeedCatalog.CAAF_2.email)
     }
 
+    private fun aprovadaComCertificado(aluno: Aluno, revisorId: UUID, agora: OffsetDateTime) {
+        val evento = eventoPorTitulo(DemoSeedCatalog.EVENTO_CONCLUIDO) ?: return
+        val formativa = garantirViaPresenca(aluno, evento, agora, confirmar = true) ?: return
+        if (formativa.estado == FormativaEstado.AGUARDANDO_CAAF) {
+            formativa.aprovar(
+                "Presença validada pelo sistema em evento do curso; carga horária reconhecida.",
+                revisorId,
+                agora,
+            )
+            formativaRepository.save(formativa)
+        }
+        if (formativa.estado == FormativaEstado.APROVADA) {
+            certificadoPorFormativaPort.emitirSeAusente(
+                formativa.id,
+                aluno.id,
+                evento.id,
+                formativa.titulo,
+                formativa.cargaHoraria,
+                revisorId,
+                null,
+            )
+        }
+    }
+
+    private fun pendenteDeConfirmacao(aluno: Aluno, agora: OffsetDateTime) {
+        val evento = eventoPorTitulo(DemoSeedCatalog.EVENTO_CONCLUIDO_GIT) ?: return
+        garantirViaPresenca(aluno, evento, agora, confirmar = false)
+    }
+
+    private fun indeferidaPorComprovante(aluno: Aluno, cursoId: UUID, revisorId: UUID, agora: OffsetDateTime) {
+        val tipo = tipoRepository.findByCursoENome(cursoId, TipoAtividadeDevDataLoader.TIPO_CURSO_EXTENSAO) ?: return
+        val jaExiste = formativaRepository.findByAluno(aluno.id, PageRequest.of(0, 100)).content
+            .any { it.titulo == TITULO_INDEFERIDA }
+        if (jaExiste) {
+            return
+        }
+        val id = Uuids.v7()
+        val chave = "formativas/$id/comprovante.pdf"
+        objectStoragePort.putObject(chave, "application/pdf", DemoSeedCatalog.pdfDemo(TITULO_INDEFERIDA))
+        val formativa = Formativa.viaComprovante(
+            id,
+            aluno.id,
+            tipo.id,
+            TITULO_INDEFERIDA,
+            20,
+            chave,
+            agora.minusDays(10),
+        )
+        formativa.indeferir(
+            "Comprovante ilegível e sem carga horária identificável. Reenvie o certificado completo.",
+            revisorId,
+            agora.minusDays(8),
+        )
+        formativaRepository.save(formativa)
+    }
+
+    /** Cria a formativa de presença se ausente; `confirmar` leva o estado a AGUARDANDO_CAAF. */
+    private fun garantirViaPresenca(
+        aluno: Aluno,
+        evento: Evento,
+        agora: OffsetDateTime,
+        confirmar: Boolean,
+    ): Formativa? {
+        val existente = formativaRepository.findByEventoAndAluno(evento.id, aluno.id)
+        if (existente != null) {
+            return existente
+        }
+        val formativa = Formativa.viaPresenca(
+            Uuids.v7(),
+            aluno.id,
+            evento.id,
+            evento.titulo,
+            evento.cargaHoraria,
+            agora,
+        )
+        if (confirmar) {
+            formativa.confirmar(agora)
+        }
+        return formativaRepository.save(formativa)
+    }
+
+    private fun eventoPorTitulo(titulo: String): Evento? =
+        eventoRepository.findByTitulo(titulo).orElse(null).also {
+            if (it == null) {
+                LOG.warn("Seed de formativas: evento '{}' ausente.", titulo)
+            }
+        }
+
     companion object {
-        private const val EMAIL_CAAF = "caaf.dev@ufpr.br"
-        private const val EMAIL_COLEGA = "caaf.colegadev@ufpr.br"
-        private const val GRR_ALUNO = "GRR20240001"
-        private val EVENTO_POOL_1: UUID = UUID.fromString("01999999-caaf-7000-8000-0000000000e1")
-        private val EVENTO_POOL_2: UUID = UUID.fromString("01999999-caaf-7000-8000-0000000000e2")
+        private const val TITULO_INDEFERIDA = "Curso online de Python Avançado (certificado de terceiros)"
         private val LOG = LoggerFactory.getLogger(CaafDevDataLoader::class.java)
     }
 }
